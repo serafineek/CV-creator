@@ -128,7 +128,7 @@ const CV = (() => {
         const next = cur ? cur + ' ' + word : word;
         if (width(next, size, style, f) <= max) { cur = next; continue; }
         if (cur) out.push(cur);
-        while (width(word, size, style, f) > max) { let n = word.length; while (n > 1 && width(word.slice(0, n), size, style, f) > max) n--; out.push(word.slice(0, n)); word = word.slice(n); }
+        while (width(word, size, style, f) > max) { let n = word.length; while (n > 1 && width(word.slice(0, n), size, style, f) > max) n--; const h = word.lastIndexOf('-', n - 1); if (h > 2) n = h + 1; out.push(word.slice(0, n)); word = word.slice(n); }
         cur = word;
       }
       if (cur) out.push(cur);
@@ -163,7 +163,7 @@ const CV = (() => {
         if (t.rule) rows[rows.length - 1].rule = hd;
         if (t.band) for (const r of rows.slice(from)) r.band = '#e9ecf2';
         const own = rows.slice(from), draw = r => { const o = r.ops[0], tw = width(o.s, size, 'bold', f); mark(r, y => t.headMark({ x: x0, y, w: W, h: r.h, size, tw, tx: o.x, color: hd, ink, base })); };
-        if (t.headMark) (t.headEach ? own : [t.centerHead ? own.at(-1) : own[0]]).forEach(draw);
+        if (t.headMark) (t.headEach ? own : [t.centerHead || t.headLast ? own.at(-1) : own[0]]).forEach(draw);
         space(base * (t.band ? .45 : t.headGap || .32));
       };
       const bullets = (s, ref) => lines(s).forEach(l => text(l, { bullet: true, indent: base * 1.15, ref }));
@@ -222,7 +222,7 @@ const CV = (() => {
         const w = Math.min(W, 150), g = 3, one = (w - 5 * g) / 6; mark(push({ h: base * .75, size: base, before: 0, ops: [] }), y => CEFR.map((_, i) => S.round(x0 + i * (one + g), y + 1, one, 3.2, 1.6, { fill: i <= k ? c.bar || ink : c.rest || tint(ink, .8) })));
       });
       // Długi adres zmniejsza się, żeby nie pękał w połowie.
-      const fit = (v, max) => Math.max(base * .8, Math.min(base, base * max / width(v, base, 'normal') * .995));
+      const fit = (v, max) => Math.max(base * .68, Math.min(base, base * max / width(v, base, 'normal') * .995));
       const contact = (label = true) => {
         const items = [[cv.email, 'email'], [cv.phone, 'phone'], [cv.city, 'city'], ...links.map(l => [l, 'links'])].filter(i => clean(i[0])); if (!items.length) return;
         if (label) head(CONTACT[cv.lang] || CONTACT.pl);
@@ -369,5 +369,13 @@ const CV = (() => {
     p.ops.map(o => `<text x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" font-size="${o.size.toFixed(2)}" fill="${esc(o.color)}" data-sec="${esc(o.sec)}"${o.ref ? ` data-ref="${esc(o.ref)}"` : ''}${o.style === 'bold' ? ' font-weight="700"' : ''}${o.font && o.font !== L.font ? ` font-family="${o.font}"` : ''}>${esc(o.s)}</text>`).join('') + '</svg>').join('');
 
   const fileName = cv => 'CV_' + (clean(cv.name).replace(/ł/g, 'l').replace(/Ł/g, 'L').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') || 'bez_nazwiska');
-  return { FONTS, S, mix, tint, shown, TPL, HEADS, layout, pdf, svg, clean, lines, has, order, title, fileName };
+  // Szablony z rysunkiem (branze.js, ozdobne.js): własny kolor, krój i przykładowa treść.
+  const WHO = { name: 'Imię Nazwisko', email: 'imie.nazwisko@example.com', phone: '+48 555 010 203', links: 'linkedin.com/in/imie-nazwisko' };
+  const add = list => { for (const [id, t] of Object.entries(list)) {
+    const s = t.sample, e = ([title, org, city, from, to, desc = '']) => ({ title, org, city, from, to, now: !to, desc }), rows = k => (s[k] || []).map(x => Array.isArray(x) ? e(x) : x);
+    t.sample = { v: 1, lang: 'pl', hobby: '', certs: '', ...WHO, ...s, sample: true, tpl: id, color: t.ink, exp: rows('exp'), edu: rows('edu'), projects: rows('projects') };
+    TPL[id] = t;
+  } };
+  const tall = c => c.rows.reduce((a, r) => a + r.h + r.before, 0), two = (c, main, bar) => { c.mainIds.forEach(main.section); main.rodo(); c.side.forEach(bar.section); };
+  return { add, tall, two, WHO, FONTS, S, mix, tint, shown, TPL, HEADS, layout, pdf, svg, clean, lines, has, order, title, fileName };
 })();

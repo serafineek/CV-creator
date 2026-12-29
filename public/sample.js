@@ -1,6 +1,6 @@
-// Fikcyjna osoba: przykład w kreatorze i na stronie głównej.
+// Przykładowa treść w kreatorze i na stronie głównej.
 window.CV_SAMPLE = { v: 1, lang: 'pl', sample: true, tpl: 'modern', color: '#1b3a5c',
-  name: 'Anna Przykładowa', role: 'Specjalistka ds. logistyki', email: 'anna.przykladowa@example.com', phone: '+48 555 010 203', city: 'Łódź', links: 'linkedin.com/in/anna-przykladowa',
+  name: 'Imię Nazwisko', role: 'Specjalistka ds. logistyki', email: 'imie.nazwisko@example.com', phone: '+48 555 010 203', city: 'Łódź', links: 'linkedin.com/in/imie-nazwisko',
   summary: 'Specjalistka ds. logistyki z 6-letnim doświadczeniem w planowaniu transportu krajowego i międzynarodowego. Prowadzę współpracę z przewoźnikami, pilnuję kosztów i terminów dostaw. Na co dzień pracuję w SAP i Excelu.',
   exp: [
     { title: 'Specjalistka ds. logistyki', org: 'Przykładowa Spedycja Sp. z o.o.', city: 'Łódź', from: '03.2022', to: '', now: true, desc: 'Planuję około 120 transportów miesięcznie na terenie Polski, Niemiec i Czech\nObniżyłam koszty transportu o 11% dzięki renegocjacji umów z 8 przewoźnikami\nWdrożyłam raport terminowości dostaw w Excelu, używany przez 3 działy' },

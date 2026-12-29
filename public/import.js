@@ -189,7 +189,7 @@ function flow(lines) {
     if (p && !l.dot && !l.para && (l.gap < 1.9 || l.page !== p.page)) {
       // Jeśli pierwsze słowo zmieściłoby się w poprzednim wierszu, nowy wiersz zaczęto celowo.
       const word = t.split(' ')[0].length * (l.r - l.x) / Math.max(l.t.length, 1), edge = full && wide - left > 230 && wide > (l.edge || wide) * .6 ? wide : l.edge || wide, fits = p.r + word + l.size * .4 < edge - 4;
-      more = !(cats && cat.test(t)) && (!fits || /^\p{Ll}/u.test(t) && (p.inDot || p.r > wide - 40 && /^\p{Lu}/u.test(p.t)) || /[,(]$/.test(p.t) && !p.inDot && p.r > wide - 60);
+      more = !(cats && cat.test(t)) && (!fits || /^\p{Ll}/u.test(t) && (p.inDot || p.r > wide - 40 && /^\p{Lu}/u.test(p.t)) || /[,(]$/.test(p.t) && !p.inDot && p.r > wide - 60 || /,$/.test(p.t) && /^\d{4}$/.test(t));
     }
     if (more) out[out.length - 1] = /\p{L}-$/u.test(out.at(-1)) && /^\p{Ll}/u.test(t) ? out.at(-1).slice(0, -1) + t : out.at(-1) + ' ' + t; else out.push(t);
     p = { ...l, inDot: l.dot || more && p.inDot };
@@ -265,7 +265,10 @@ function parse(lines) {
   const tag = t => /:$/.test(t) && t.length < 30 && (LABEL.test(t) || PRIVATE.test(t) || /^(imię|name|full name)/i.test(t));
   lines = lines.reduce((o, l) => { const p = o.at(-1); if (p && tag(p.t) && !section(l.t) && !tag(l.t)) o[o.length - 1] = { ...l, t: p.t + ' ' + l.t }; else o.push(l); return o; }, []);
   const cut = lines.findIndex(l => { const h = section(l.t); return h && h !== 'who'; });
-  lines = lines.map((l, i) => i < cut && CELL.test(l.t) ? { ...l, t: l.t.replace(CELL, '$1: ') } : l).flatMap((l, i) => i < cut && l.t.includes('\t') && !/:\s*\t/.test(l.t) ? l.t.split('\t').map(t => ({ ...l, t })) : [l]);
+  lines = lines.map((l, i) => i < cut && CELL.test(l.t) ? { ...l, t: l.t.replace(CELL, '$1: ') } : l).flatMap((l, i) => i < cut && l.t.includes('\t') && !/:\s*\t/.test(l.t) ? l.t.split('\t').map(t => ({ ...l, t, row: MAIL.test(l.t) || TEL.test(l.t) })) : [l]);
+  // Ozdobne inicjały (np. „IN” przy Imię Nazwisko) nie są treścią.
+  const inits = new Set(lines.slice(0, 40).map(l => l.t.trim().split(/[\s-]+/)).filter(w => w.length > 1 && w.length < 5 && w.every(x => /^\p{Lu}\p{L}+$/u.test(x))).map(w => w.slice(0, 2).map(x => x[0]).join('')));
+  lines = lines.filter(l => !(/^\p{Lu}{2}$/u.test(l.t.trim()) && l.size > 20 && inits.has(l.t.trim())));
   const raw = lines.map(l => l.t.replace(/\t/g, '   ')), size = [...lines].sort((a, b) => a.size - b.size)[lines.length >> 1]?.size || 10;
   const heads = lines.map(l => l.dot ? null : section(l.t)), known = lines.filter((l, i) => heads[i]), upper = s => /\p{L}{3}/u.test(s) && s === s.toUpperCase();
   // Nieznany nagłówek poznajemy po tym, że wygląda dokładnie jak znane.
@@ -287,7 +290,7 @@ function parse(lines) {
   const text = {}; const add = (id, s) => { if (s) text[id] = text[id] ? text[id] + '\n' + s : s; };
   const list = ls => { const f = flow(ls); return f.length > 5 && f.every(x => x.length < 32) && !f.some(x => /:/.test(x)) ? f.join(', ') : f.join('\n'); };
   for (const p of parts) {
-    if (p.id === 'top' || p.id === 'who') { const rest = []; for (const l of p.lines) { const sp = []; if (contact(l, c, sp, p.id === 'who')) rest.push(...sp); else rest.push(l); } p.lines = rest; const long = flow(rest); const talk = long.filter(t => t.length > 70 || /[.!]$/.test(t) && t.split(' ').length > 5); if (talk.length) add('summary', talk.join(' ')); spare.push(...long.filter(t => !talk.includes(t))); continue; }
+    if (p.id === 'top' || p.id === 'who') { const rest = []; for (const l of p.lines) { const sp = []; if (contact(l, c, sp, p.id === 'who')) rest.push(...sp); else if (l.row && !c.city && /^\p{Lu}[\p{L} .-]{2,30}$/u.test(l.t) && !JOB.test(l.t)) c.city = l.t; else rest.push(l); } p.lines = rest; const long = flow(rest); const talk = long.filter(t => t.length > 70 || /[.!]$/.test(t) && t.split(' ').length > 5); if (talk.length) add('summary', talk.join(' ')); spare.push(...long.filter(t => !talk.includes(t))); continue; }
     if (!p.lines.length) continue;
     if (p.id === 'summary') add('summary', flow(p.lines).join(' ')); else if (['exp', 'edu', 'projects'].includes(p.id)) cv[p.id].push(...entries(p.lines, p.id)); else if (p.id === 'langs') add('langs', tongues(p.lines)); else if (p.id === 'skills') add('skills', list(p.lines)); else if (p.id === 'hobby') add('hobby', flow(p.lines).join(', ')); else if (p.id === 'certs') add('certs', flow(p.lines).join('\n'));
     else if (p.id === 'own') cv.custom.push({ id: 'own-' + (cv.custom.length + 1) + 'i', kind: p.lines.filter(l => !l.dot && dates(l.t)).length ? 'entries' : p.lines.some(l => l.dot) || p.lines.length > 1 && p.lines.every(l => l.t.length < 60) ? 'bullets' : 'text', title: caps(p.title).replace(/^./, x => x.toUpperCase()), text: '', items: [], src: p.lines });

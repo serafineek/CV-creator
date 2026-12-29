@@ -41,6 +41,8 @@ function job(j) {
   return { ad: String(j?.ad ?? '').slice(0, 12000), result: items.length && r.score >= 0 && r.score <= 100 ? { score: Math.round(r.score), items, sig: String(r.sig ?? '') } : null };
 }
 function fill(d) {
+  // Przykład zapisany przed zmianą miał zmyśloną osobę.
+  if (d?.sample && /Anna Przykładowa/.test(d.name || d.vers?.pl?.name || '')) d = JSON.parse(JSON.stringify(d).replaceAll('Anna Przykładowa', 'Imię Nazwisko').replaceAll('anna.przykladowa', 'imie.nazwisko').replaceAll('anna-przykladowa', 'imie-nazwisko'));
   // Zapis z pierwszej wersji kreatora miał jeden język i treść na najwyższym poziomie.
   if (d?.v !== 2) d = { ...d, cur: d?.lang, vers: { [CV.HEADS[d?.lang] ? d.lang : 'pl']: d } };
   const vers = {}; for (const l in CV.HEADS) if (d.vers?.[l]) vers[l] = content(d.vers[l], l);
@@ -49,14 +51,14 @@ function fill(d) {
     font: CV.FONTS.includes(d.font) ? d.font : null, lead: num(d.lead, .85, 1.3, 1), margin: num(d.margin, 10, 22, null), hidden: Array.isArray(d.hidden) ? d.hidden.filter(x => typeof x === 'string') : [],
     order: Array.isArray(d.order) ? d.order.filter(x => typeof x === 'string') : null, sample: !!d.sample, photo: photo(d.photo), job: job(d.job), cur: vers[d.cur] ? d.cur : Object.keys(vers)[0], vers };
 }
-// Szablon branżowy ma własny kolor i zmyśloną osobę z tej branży. Osoba podmienia się tylko wtedy, gdy przykład jest nietknięty.
-const inkFor = k => { const T = CV.TPL[k], now = CV.TPL[doc.tpl]; return T.trade ? T.ink : now.trade && doc.color === now.ink ? LOOK.color : doc.color; };
+// Szablon z rysunkiem ma własny kolor i przykładową treść. Treść podmienia się tylko wtedy, gdy przykład jest nietknięty.
+const inkFor = k => { const T = CV.TPL[k], now = CV.TPL[doc.tpl]; return T.draw ? T.ink : now.draw && doc.color === now.ink ? LOOK.color : doc.color; };
 const sampleFor = k => fill(CV.TPL[k].sample || SAMPLE), pristine = () => doc.sample && [SAMPLE, ...Object.values(CV.TPL).map(t => t.sample)].some(s => s && JSON.stringify(fill(s).vers) === JSON.stringify(doc.vers));
 function pick(k) { const own = pristine() && sampleFor(k); doc.color = inkFor(k); doc.tpl = k; if (own) Object.assign(doc, { vers: own.vers, cur: own.cur }); moreFonts(); }
 // Kroje szablonów branżowych są duże, więc wczytują się dopiero, gdy są potrzebne.
 const useFonts = keys => Promise.all(keys.map(key => { const [fam, st] = key.split('-'), f = new FontFace(fam, Uint8Array.from(atob(CV_FONTS[key]), c => c.charCodeAt(0)), { weight: st === 'Bold' ? '700' : '400' }); document.fonts.add(f); return f.load(); }));
 let extra; function moreFonts() {
-  if (!CV.TPL[doc.tpl].trade && tab !== 'look') return Promise.resolve();
+  if (!CV.TPL[doc.tpl].draw && tab !== 'look') return Promise.resolve();
   return extra ??= new Promise((ok, no) => { const had = new Set(Object.keys(CV_FONTS)), s = document.createElement('script'); s.src = '/fonts-more.js'; s.onload = () => useFonts(Object.keys(CV_FONTS).filter(k => !had.has(k))).then(ok, no); s.onerror = no; document.head.append(s); }).then(() => render()).catch(() => { extra = null; toast('Nie udało się wczytać krojów pisma tego szablonu. Sprawdź połączenie.'); });
 }
 // cv to widok na bieżącą wersję językową, z którego korzysta silnik PDF.
@@ -128,13 +130,13 @@ const tile = ([id, t]) => `<button type="button" data-do="tpl" data-k="${id}" ar
 const FONT = [['', 'Z szablonu'], ['Carlito', 'Miękka'], ['LiberationSans', 'Prosta'], ['LiberationSerif', 'Szeryfowa']];
 const mm = () => doc.margin ?? Math.round(CV.TPL[doc.tpl].margin / 2.8346);
 const PANEL = {
-  content: () => `${doc.sample ? '<div class="info row"><span>To przykładowa osoba. Kliknij dowolny fragment CV, żeby zobaczyć, jak działa edycja.</span><div class="row"><button type="button" class="main" data-do="take">Wgraj swoje CV</button><button type="button" data-do="clear">Zacznij od pustego</button></div></div>' : ''}
+  content: () => `${doc.sample ? '<div class="info row"><span>To przykładowa treść. Kliknij dowolny fragment CV, żeby zobaczyć, jak działa edycja.</span><div class="row"><button type="button" class="main" data-do="take">Wgraj swoje CV</button><button type="button" data-do="clear">Zacznij od pustego</button></div></div>' : ''}
     ${card('who')}<div class="cards" data-sort="secs">${CV.order(cv).map(card).join('')}</div>${card('rodo')}
     <div id="newsec"><b>Dodaj sekcję</b><div class="row">${PRESET.map(([n, k], i) => `<button type="button" data-do="own" data-k="${k}" data-i="${i}">${n}</button>`).join('')}</div></div>`,
   look: () => `<h2>Szablon</h2><h3>Pod systemy ATS</h3><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].ats && !e[1].trade).map(tile).join('')}</div>
     <h3>Dla branż</h3><small>Wygląd dobrany do zawodu. Na portale rekrutacyjne wybierz te z podpisem „Pod ATS”.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].trade).map(tile).join('')}</div>
-    <h3>Do wysłania mailem</h3><small>Dwie kolumny. Na portalach rekrutacyjnych lepiej użyć szablonu pod ATS.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => !e[1].ats && !e[1].trade).map(tile).join('')}</div>
-    <hr><h2>Kolor</h2><div id="colors" role="group" aria-label="Kolor">${[...(CV.TPL[doc.tpl].trade ? [[CV.TPL[doc.tpl].ink, 'Kolor szablonu']] : []), ...COLORS].map(([v, n]) => `<button type="button" data-do="color" data-k="${v}" aria-pressed="${doc.color === v}" aria-label="${n}" title="${n}"><i style="background:${v}"></i></button>`).join('')}<label title="Własny kolor"><input type="color" id="ink" value="${doc.color}"><span>Własny</span></label></div>
+    <h3>Dwukolumnowe</h3><small>Na maila i do wydruku. Na portalach rekrutacyjnych lepiej użyć szablonu pod ATS.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => !e[1].ats && !e[1].trade).map(tile).join('')}</div>
+    <hr><h2>Kolor</h2><div id="colors" role="group" aria-label="Kolor">${[...(CV.TPL[doc.tpl].draw ? [[CV.TPL[doc.tpl].ink, 'Kolor szablonu']] : []), ...COLORS].map(([v, n]) => `<button type="button" data-do="color" data-k="${v}" aria-pressed="${doc.color === v}" aria-label="${n}" title="${n}"><i style="background:${v}"></i></button>`).join('')}<label title="Własny kolor"><input type="color" id="ink" value="${doc.color}"><span>Własny</span></label></div>
     <hr><h2>Tekst i odstępy</h2><div class="field"><b>Czcionka</b>${choice('font', FONT, doc.font || '', 'Czcionka')}</div>
     <label class="slider">Wielkość tekstu <output>${Math.round(doc.size / .105)}%</output><input type="range" data-look="size" min="85" max="115" step="1" value="${Math.round(doc.size / .105)}"></label>
     <label class="slider">Odstępy między wierszami <output>${Math.round(doc.lead * 100)}%</output><input type="range" data-look="lead" min="85" max="130" step="1" value="${Math.round(doc.lead * 100)}"></label>
@@ -267,7 +269,7 @@ function jobPanel() {
     ${have < r.items.length ? '<p>Masz coś z tej listy? Dopisz to w odpowiedniej sekcji i sprawdź ponownie. Nie dopisuj rzeczy, których nie umiesz, bo wyjdą na rozmowie.</p>' : ''}<small>AI może się pomylić. Gdy coś się nie zgadza, zaufaj sobie.</small><hr>` : '';
   if (!acct) return `<h2>Sprawdź CV pod ofertę</h2><p>Wklejasz ogłoszenie i dostajesz procent dopasowania oraz prostą listę: czego brakuje, co jest częściowo i co już widać w CV.</p><div class="box"><b>Do tego potrzebne jest darmowe konto</b><p>Ofertę porównuje z CV model Qwen na naszym serwerze. CV, które masz teraz w przeglądarce, przeniesiesz na konto jednym kliknięciem.</p><div class="row"><a class="btn main" href="/konto#rejestracja">Załóż konto</a><a class="btn" href="/konto#logowanie">Zaloguj się</a></div></div>`;
   return `<h2>Sprawdź CV pod ofertę</h2>${result}<label>Treść ogłoszenia<small>Wklej całość, najlepiej razem z listą wymagań.</small><textarea id="ad" rows="${r ? 5 : 12}" maxlength="12000">${esc(doc.job.ad)}</textarea></label>
-    ${doc.sample ? '<p class="info">Najpierw wpisz swoje dane. Teraz w formularzu jest przykładowa osoba.</p>' : ''}
+    ${doc.sample ? '<p class="info">Najpierw wpisz swoje dane. Teraz w formularzu jest przykładowa treść.</p>' : ''}
     <div id="run" hidden><p id="runtext" role="status"></p><progress id="runbar" max="1"></progress><button type="button" data-do="stop">Przerwij</button></div>
     <div class="row"><button type="button" class="main" id="match" data-do="match" disabled>${r ? 'Sprawdź ponownie' : 'Sprawdź dopasowanie'}</button><small id="matchnote"></small></div>
     <section class="how" id="how" hidden><h3>Jak to policzono</h3><p id="howsum"></p><ol id="howlist"></ol><small>Widzisz to tylko Ty, jako administrator. Przebieg zniknie po odświeżeniu strony.</small></section>
@@ -409,7 +411,7 @@ function glow(jump) {
   if (jump && hit[0]) { const r = hit[0].getBoundingClientRect(), box = $('scroll').getBoundingClientRect(); if (r.top < box.top + 20 || r.bottom > box.bottom - 70) $('scroll').scrollBy({ top: r.top - box.top - box.height * .35, behavior: 'instant' }); }
 }
 function render() {
-  if (CV.TPL[doc.tpl].trade && !extra) moreFonts();
+  if (CV.TPL[doc.tpl].draw && !extra) moreFonts();
   cv = flat(); last = CV.layout(cv); thumbs();
   for (const el of document.querySelectorAll('[data-card]')) { const s = el.querySelector('.head .open span'), id = el.dataset.card; s.firstElementChild.textContent = navName(id); s.lastElementChild.textContent = secInfo(id); }
   for (const d of document.querySelectorAll('[data-item]')) {
@@ -632,7 +634,7 @@ panel.addEventListener('click', e => {
   if (act === 'tpl') pick(k);
   if (act === 'color') doc.color = k;
   if (act === 'font') doc.font = k || null;
-  if (act === 'relook') Object.assign(doc, { size: LOOK.size, lead: 1, margin: null, font: null, order: null, ...(CV.TPL[doc.tpl].trade && { color: CV.TPL[doc.tpl].ink }) });
+  if (act === 'relook') Object.assign(doc, { size: LOOK.size, lead: 1, margin: null, font: null, order: null, ...(CV.TPL[doc.tpl].draw && { color: CV.TPL[doc.tpl].ink }) });
   if (act === 'hide') doc.hidden = doc.hidden.includes(k) ? doc.hidden.filter(x => x !== k) : [...doc.hidden, k];
   if (act === 'shape') doc.photo.shape = k;
   if (act === 'unphoto') { doc.photo = null; toast('Usunięto zdjęcie.', back); focus = '[data-do=photo]'; }
