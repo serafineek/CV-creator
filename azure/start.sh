@@ -24,7 +24,7 @@ REPO=$(jq -r .full_name <<<"$INFO")
 # GitHub podpisuje wdrożenia nazwą i stałym numerem repozytorium (tak jest w repozytoriach założonych po 15 lipca 2026).
 KTO=$(jq -r '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id):ref:refs/heads/main"' <<<"$INFO")
 echo "Repozytorium: $REPO"
-KOD=$(printf %s "$SUB" | sha256sum | cut -c1-8); REJESTR="kreatorcv$KOD"; BAZA="kreator-cv-$KOD"
+KOD=$(printf %s "$SUB" | sha256sum | cut -c1-8); REJESTR="kreatorcv$KOD"
 
 NOWA=1; ma containerapp show --resource-group "$GRUPA" --name "$APKA" && NOWA=0
 if [ $NOWA = 1 ]; then
@@ -39,25 +39,24 @@ a extension add --name communication --upgrade --yes --output none
 krok '3/7 Baza danych (około 5-10 minut)'
 if [ "$(a group exists --name "$GRUPA" --output tsv)" = true ]; then REGION=$(a group show --name "$GRUPA" --query location --output tsv); else REGION=''; fi
 HASLO="Kr$(openssl rand -hex 20)"
-if ma postgres flexible-server show --resource-group "$GRUPA" --name "$BAZA"; then
+BAZA=$(a postgres flexible-server list --resource-group "$GRUPA" --query "[?state=='Ready'].name | [0]" --output tsv 2>/dev/null || true)
+if [ -n "$BAZA" ]; then
   echo '  Baza już jest.'
   [ $NOWA = 0 ] || a postgres flexible-server update --resource-group "$GRUPA" --name "$BAZA" --admin-password "$HASLO" --output none
 else
   # Konta studenckie mają listę dozwolonych regionów. Bierzemy ją z zasad subskrypcji i próbujemy po kolei, zaczynając od najbliższych.
   DOZWOLONE=$(a policy assignment list --disable-scope-strict-match --output json | jq -r '[.[].parameters // {} | .[].value | select(type == "array") | .[] | strings | ascii_downcase | gsub(" "; "")] | unique | .[]')
   LISTA=''
-  for r in polandcentral germanywestcentral swedencentral austriaeast switzerlandnorth italynorth francecentral norwayeast westeurope northeurope spaincentral uksouth; do
+  for r in polandcentral germanywestcentral swedencentral austriaeast switzerlandnorth italynorth francecentral norwayeast westeurope northeurope spaincentral belgiumcentral denmarkeast uksouth; do
     if [ -z "$DOZWOLONE" ] || grep -qx "$r" <<<"$DOZWOLONE"; then LISTA="$LISTA $r"; fi
   done
-  [ -n "$LISTA" ] || LISTA=$(tr '\n' ' ' <<<"$DOZWOLONE")
-  [ -z "$REGION" ] || LISTA="$REGION $LISTA"
   UDANY=''
   for r in $LISTA; do
-    echo "  Próbuję region $r"
+    echo "  Próbuję region $r"; BAZA="kreator-cv-$KOD-$r" # nieudana próba potrafi zająć nazwę, więc każda ma własną
     [ -n "$REGION" ] || { a group create --name "$GRUPA" --location "$r" --output none || continue; REGION=$r; }
     if a postgres flexible-server create --resource-group "$GRUPA" --name "$BAZA" --location "$r" --tier Burstable --sku-name Standard_B1ms --storage-size 32 --version 17 --admin-user kreator --admin-password "$HASLO" --public-access 0.0.0.0 --yes --output none; then UDANY=$r; break; fi
   done
-  [ -n "$UDANY" ] || stop "Żaden region nie przyjął bazy. Sprawdź w portalu: Policy, Assignments, Allowed resource deployment regions. Próbowałem:$LISTA"
+  [ -n "$UDANY" ] || stop "Żaden region nie przyjął bazy. Próbowałem:$LISTA. Dozwolone regiony: ${DOZWOLONE//$'\n'/ }"
 fi
 REGION=$(a postgres flexible-server show --resource-group "$GRUPA" --name "$BAZA" --query location --output tsv | tr -d ' ' | tr '[:upper:]' '[:lower:]')
 ma postgres flexible-server db show --resource-group "$GRUPA" --server-name "$BAZA" --name kreator || a postgres flexible-server db create --resource-group "$GRUPA" --server-name "$BAZA" --name kreator --output none
