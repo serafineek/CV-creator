@@ -19,18 +19,21 @@ Z Dockerem, razem z prawdziwą bazą PostgreSQL:
 
 ## Azure
 
-Obraz ma w środku stronę, serwer i model. Baza jest osobną usługą, bo dysk kontenera znika przy każdym restarcie.
+Strona wdraża się sama: po każdym wypchnięciu na `main` GitHub uruchamia testy, buduje obraz i podmienia stronę na Azure. Postęp widać w zakładce Actions.
 
-1. Zainstaluj Azure CLI i Docker Desktop, potem `az login`.
-2. W portalu Azure utwórz **Email Communication Service** z domeną zarządzaną przez Azure, a potem **Communication Service** i połącz je (Email, Domains, Connect domain). Skopiuj adres nadawcy (DoNotReply@…) i Connection string (Keys).
-3. Sprawdź dozwolone regiony: Policy, Assignments, „Allowed resource deployment regions”.
-4. W folderze projektu uruchom `powershell -ExecutionPolicy Bypass -File azure\wdroz.ps1` i odpowiedz na pytania.
+Pierwsze uruchomienie, raz:
 
-Ponowne uruchomienie skryptu wdraża nową wersję kodu. Tłumacza dodasz później zmiennymi `AZURE_TRANSLATOR_KEY` i `AZURE_TRANSLATOR_REGION`.
+1. Otwórz https://shell.azure.com, zaloguj się i wybierz **Bash**. Pamięć masowa nie jest potrzebna.
+2. Wklej: `git clone https://github.com/serafineek/CV-creator && bash CV-creator/azure/start.sh`
+3. Zaloguj się do GitHuba kodem, który pokaże skrypt, i odpowiedz na trzy pytania o administratora danych.
+
+Skrypt zakłada grupę zasobów `kreator-cv`: bazę PostgreSQL, wysyłkę e-maili, magazyn obrazów i stronę w Container Apps. Sam wybiera region, na który pozwala subskrypcja. Jeśli coś go przerwie, uruchom go jeszcze raz. GitHub loguje się do Azure bez hasła, a w repozytorium zapisują się tylko identyfikatory. Hasło do bazy i klucz poczty są w sekretach aplikacji na Azure.
+
+Ustawienia zmienisz w portalu: Container App `kreator-cv`, Containers, Environment variables. Tłumacza dodasz zmiennymi `AZURE_TRANSLATOR_KEY` i `AZURE_TRANSLATOR_REGION`. Wszystko usuniesz poleceniem `az group delete --name kreator-cv`.
 
 Koszty: strona wyłącza się, gdy nikt z niej nie korzysta. Darmowa pula Container Apps wystarcza na około 12,5 godziny działania miesięcznie przy 4 vCPU i 8 GB. Liczy się każda wizyta, nie tylko porównania. Pierwsza wizyta po przerwie trwa dłużej. W Azure dla studentów rejestr obrazów i mała baza PostgreSQL są darmowe przez 12 miesięcy. Ustaw budżet z powiadomieniem w Cost Management.
 
-Zostaw `--max-replicas 1`: kolejka porównań i limity prób są w pamięci serwera.
+Zostaw najwyżej jedną replikę (`--max-replicas 1`): kolejka porównań i limity prób są w pamięci serwera.
 
 ## Przed udostępnieniem innym
 
