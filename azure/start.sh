@@ -24,7 +24,7 @@ REPO=$(jq -r .full_name <<<"$INFO")
 # GitHub podpisuje wdrożenia nazwą i stałym numerem repozytorium (tak jest w repozytoriach założonych po 15 lipca 2026).
 KTO=$(jq -r '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id):ref:refs/heads/main"' <<<"$INFO")
 echo "Repozytorium: $REPO"
-KOD=$(printf %s "$SUB" | sha256sum | cut -c1-8); REJESTR="kreatorcv$KOD"
+KOD=$(printf %s "$SUB" | sha256sum | cut -c1-8)
 
 NOWA=1; ma containerapp show --resource-group "$GRUPA" --name "$APKA" && NOWA=0
 if [ $NOWA = 1 ]; then
@@ -73,7 +73,19 @@ POCZTA=$(a communication list-key --resource-group "$GRUPA" --name "$WYSYLKA" --
 NADAWCA="DoNotReply@$(jq -r .fromSenderDomain <<<"$DOMENA")"
 echo "  Nadawca: $NADAWCA"
 
-krok '5/7 Magazyn obrazów i uprawnienia'
+krok '5/7 Serwer strony, magazyn obrazów i uprawnienia'
+SRODOWISKO=$(a containerapp env list --resource-group "$GRUPA" --query "[?properties.provisioningState=='Succeeded'].name | [0]" --output tsv)
+if [ -z "$SRODOWISKO" ]; then
+  # Nie każdy region ma i bazę, i serwer strony, więc serwer może stanąć w innym kraju niż baza.
+  for r in "$REGION" germanywestcentral belgiumcentral spaincentral austriaeast swedencentral polandcentral; do
+    echo "  Próbuję region $r"
+    if a containerapp env create --resource-group "$GRUPA" --name "$APKA-$r" --location "$r" --enable-workload-profiles true --output none; then SRODOWISKO="$APKA-$r"; break; fi
+  done
+  [ -n "$SRODOWISKO" ] || stop 'Żaden region nie przyjął serwera strony.'
+fi
+REGION=$(a containerapp env show --resource-group "$GRUPA" --name "$SRODOWISKO" --query location --output tsv | tr -d ' ' | tr '[:upper:]' '[:lower:]')
+REJESTR="cv$KOD$REGION" # obok serwera, bo pobiera on z magazynu 2,7 GB przy każdym starcie
+echo "  Region: $REGION"
 ma acr show --name "$REJESTR" || a acr create --resource-group "$GRUPA" --name "$REJESTR" --location "$REGION" --sku Standard --output none
 for t in wdrozenia strona; do ma identity show --resource-group "$GRUPA" --name "$APKA-$t" || a identity create --resource-group "$GRUPA" --name "$APKA-$t" --location "$REGION" --output none; done
 # GitHub loguje się bez hasła, i tylko z gałęzi main tego repozytorium.
@@ -87,12 +99,11 @@ rola "$APKA-wdrozenia" Contributor "$(a group show --name "$GRUPA" --query id --
 rola "$APKA-strona" AcrPull "$(a acr show --name "$REJESTR" --query id --output tsv)"
 
 krok '6/7 Strona'
-ma containerapp env show --resource-group "$GRUPA" --name "$APKA-env" || a containerapp env create --resource-group "$GRUPA" --name "$APKA-env" --location "$REGION" --enable-workload-profiles true --output none
-STRONA="https://$APKA.$(a containerapp env show --resource-group "$GRUPA" --name "$APKA-env" --query properties.defaultDomain --output tsv)"
+STRONA="https://$APKA.$(a containerapp env show --resource-group "$GRUPA" --name "$SRODOWISKO" --query properties.defaultDomain --output tsv)"
 ID=$(a identity show --resource-group "$GRUPA" --name "$APKA-strona" --query id --output tsv)
 if [ $NOWA = 1 ]; then
   # Na start obraz zastępczy Microsoftu. Właściwą stronę wgra pierwsze wdrożenie z GitHuba.
-  a containerapp create --resource-group "$GRUPA" --name "$APKA" --environment "$APKA-env" --image mcr.microsoft.com/k8se/quickstart:latest \
+  a containerapp create --resource-group "$GRUPA" --name "$APKA" --environment "$SRODOWISKO" --image mcr.microsoft.com/k8se/quickstart:latest \
     --cpu 4 --memory 8Gi --min-replicas 0 --max-replicas 1 --ingress external --target-port 80 --user-assigned "$ID" \
     --secrets "baza=postgres://kreator:$HASLO@$BAZA.postgres.database.azure.com:5432/kreator?sslmode=verify-full" "poczta=$POCZTA" \
     --env-vars "PUBLIC_URL=$STRONA" TRUST_PROXY=1 DATABASE_URL=secretref:baza ACS_CONNECTION_STRING=secretref:poczta "MAIL_FROM=$NADAWCA" "OPERATOR_NAME=$OSOBA" "OPERATOR_ADDRESS=$ADRES" "OPERATOR_EMAIL=$EMAIL" --output none
