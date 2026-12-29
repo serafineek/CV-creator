@@ -104,7 +104,7 @@ ID=$(a identity show --resource-group "$GRUPA" --name "$APKA-strona" --query id 
 if [ $NOWA = 1 ]; then
   # Na start obraz zastępczy Microsoftu. Właściwą stronę wgra pierwsze wdrożenie z GitHuba.
   a containerapp create --resource-group "$GRUPA" --name "$APKA" --environment "$SRODOWISKO" --image mcr.microsoft.com/k8se/quickstart:latest \
-    --cpu 4 --memory 8Gi --min-replicas 0 --max-replicas 1 --ingress external --target-port 80 --user-assigned "$ID" \
+    --cpu 0.5 --memory 1Gi --min-replicas 0 --max-replicas 1 --ingress external --target-port 80 --user-assigned "$ID" \
     --secrets "baza=postgres://kreator:$HASLO@$BAZA.postgres.database.azure.com:5432/kreator?sslmode=verify-full" "poczta=$POCZTA" \
     --env-vars "PUBLIC_URL=$STRONA" TRUST_PROXY=1 DATABASE_URL=secretref:baza ACS_CONNECTION_STRING=secretref:poczta "MAIL_FROM=$NADAWCA" "OPERATOR_NAME=$OSOBA" "OPERATOR_ADDRESS=$ADRES" "OPERATOR_EMAIL=$EMAIL" --output none
 fi

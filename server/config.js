@@ -13,7 +13,7 @@ export const conf = {
   databaseUrl: e.DATABASE_URL || '', dataDir: e.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url)),
   smtp: e.SMTP_URL || '', acs: e.ACS_CONNECTION_STRING || '', mailFrom: e.MAIL_FROM || '', mailPerHour: +e.MAIL_PER_HOUR || 60,
   operator: { name: e.OPERATOR_NAME || '', address: e.OPERATOR_ADDRESS || '', email: e.OPERATOR_EMAIL || '' }, hosting: e.HOSTING || '',
-  modelPath, modelOn: e.MODEL !== 'off' && existsSync(modelPath), modelThreads: +e.MODEL_THREADS || 0, modelGpu: e.MODEL_GPU === 'auto', modelIdle: (+e.MODEL_IDLE_MIN || 10) * 60000,
+  modelPath, modelUrl: e.MODEL_URL || '', modelOn: e.MODEL !== 'off' && (!!e.MODEL_URL || existsSync(modelPath)), modelThreads: +e.MODEL_THREADS || 0, modelGpu: e.MODEL_GPU === 'auto', modelIdle: (+e.MODEL_IDLE_MIN || 10) * 60000,
   matchPerDay: +e.MATCH_PER_DAY || 10, matchQueue: +e.MATCH_QUEUE || 8, cvsPerUser: +e.CVS_PER_USER || 20
 };
 export function problems() {

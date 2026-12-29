@@ -31,7 +31,9 @@ Skrypt zakłada grupę zasobów `kreator-cv`: bazę PostgreSQL, wysyłkę e-mail
 
 Ustawienia zmienisz w portalu: Container App `kreator-cv`, Containers, Environment variables. Tłumacza dodasz zmiennymi `AZURE_TRANSLATOR_KEY` i `AZURE_TRANSLATOR_REGION`. Wszystko usuniesz poleceniem `az group delete --name kreator-cv`.
 
-Koszty: strona wyłącza się, gdy nikt z niej nie korzysta. Darmowa pula Container Apps wystarcza na około 12,5 godziny działania miesięcznie przy 4 vCPU i 8 GB. Liczy się każda wizyta, nie tylko porównania. Pierwsza wizyta po przerwie trwa dłużej. W Azure dla studentów rejestr obrazów i mała baza PostgreSQL są darmowe przez 12 miesięcy. Ustaw budżet z powiadomieniem w Cost Management.
+Na Azure działają dwie aplikacje: lekka strona `kreator-cv` i serwer modelu `kreator-cv-qwen` (`azure/qwen.bicep`), którego nie widać z internetu. Strona łączy się z nim przez `MODEL_URL`. Bez tej zmiennej model działa w tym samym procesie co strona.
+
+Koszty: obie aplikacje wyłączają się, gdy nikt z nich nie korzysta. Strona po przerwie budzi się szybko, model potrzebuje kilku minut, ale uruchamia się tylko do porównania z ofertą. Darmowa pula Container Apps to około 12 godzin pracy modelu miesięcznie. W Azure dla studentów rejestr obrazów i mała baza PostgreSQL są darmowe przez 12 miesięcy. Ustaw budżet z powiadomieniem w Cost Management.
 
 Zostaw najwyżej jedną replikę (`--max-replicas 1`): kolejka porównań i limity prób są w pamięci serwera.
 
@@ -48,7 +50,7 @@ Wymagania pochodzą z listy w ogłoszeniu, a gdy jej nie ma, wypisuje je Qwen. K
 ## Pliki
 
 - `public/`: strony. `kreator.html`, `app.js`, `cv.js` to kreator, `konto.js` to logowanie i ustawienia konta
-- `server/`: `auth.js` konta, `cvs.js` zapis CV, `match.js` ocena i polecenia dla modelu, `jobs.js` kolejka, `llm.js` model, `mail.js` e-maile, `db.js` baza
+- `server/`: `auth.js` konta, `cvs.js` zapis CV, `match.js` ocena i polecenia dla modelu, `jobs.js` kolejka, `llm.js` model, `model.js` i `remote.js` model na osobnym serwerze, `mail.js` e-maile, `db.js` baza
 - `test/`: testy, `npm test`
 
 Licencje: Qwen3.5-4B Apache 2.0, fonty SIL OFL 1.1, node-llama-cpp MIT.

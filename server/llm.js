@@ -4,7 +4,7 @@ import { conf } from './config.js';
 import { chat } from './match.js';
 
 let child, ready, idle, no = 0; const wait = new Map();
-function start() {
+export function start() {
   if (child) return ready;
   const c = child = fork(new URL('./llm-child.js', import.meta.url), [JSON.stringify({ path: conf.modelPath, threads: conf.modelThreads, gpu: conf.modelGpu })], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   ready = new Promise((ok, bad) => {

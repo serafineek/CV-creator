@@ -6,13 +6,17 @@ import { one, sql } from './db.js';
 import { body, fail } from './http.js';
 import { ask, rest } from './llm.js';
 import { LIMITS, factsOf, match } from './match.js';
+import { remote } from './remote.js';
 
-const jobs = new Map(), queue = []; let busy = false, engine = { on: conf.modelOn, ask, rest };
+const jobs = new Map(), queue = []; let busy = false, engine = { ...(conf.modelUrl ? remote(conf.modelUrl) : { ask, rest }), on: conf.modelOn };
 export const setEngine = e => { engine = e; };
 async function work() {
   if (busy) return; const j = queue.shift(); if (!j) return engine.rest?.();
   busy = true; j.state = 'run'; const { cv, ad } = j; j.cv = j.ad = null;
-  try { j.result = await match(p => engine.ask(p, j.stop.signal), cv, ad, (text, part) => { j.text = text; j.part = part; }); j.state = 'done'; }
+  try {
+    if (engine.wake) { j.text = 'Uruchamiam model, po przerwie trwa to kilka minut'; await engine.wake(j.stop.signal); }
+    j.result = await match(p => engine.ask(p, j.stop.signal), cv, ad, (text, part) => { j.text = text; j.part = part; }); j.state = 'done';
+  }
   catch (e) {
     j.state = 'fail'; j.error = j.stop.signal.aborted ? 'stop' : e.code || 'service';
     if (!['stop', 'needs'].includes(j.error)) console.error('Dopasowanie:', e.code || e.name || 'błąd');

@@ -62,6 +62,8 @@ export const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
     if (path.startsWith('/api/')) return await api(req, res, path);
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
+    // Logowanie działa tylko pod adresem z PUBLIC_URL, więc stary adres i wersja z www prowadzą do niego.
+    if (!conf.local && req.headers.host !== new URL(conf.origin).host) return res.writeHead(302, { Location: conf.origin + (req.url.startsWith('/') ? req.url : '/') }).end();
     const f = await file(decodeURIComponent(path));
     if (!f) return res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Nie ma takiej strony.');
     res.setHeader('ETag', f.tag); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Vary', 'Accept-Encoding');
