@@ -1,2 +1,32 @@
 // Odnośnik do konta w nagłówku.
 fetch('/api/auth/me').then(r => r.json()).then(d => { if (!d.user) return; document.getElementById('me').textContent = 'Moje konto'; }).catch(() => {});
+
+// Karuzela szablonów: sama powoli płynie, staje pod kursorem i daje się przeciągnąć. Przycisk zatrzymuje ją na stałe.
+const reel = document.getElementById('reel');
+if (reel && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const track = reel.firstElementChild, own = [...track.children], hold = document.getElementById('hold'), PACE = 32; // px na sekundę
+  let set, run, held = false, over = false, from = null, moved = 0, glide;
+  for (let i = 0; i < Math.ceil(Math.max(screen.width, innerWidth) / (own.length * 250)); i++) for (const a of own) { const c = a.cloneNode(true); c.tabIndex = -1; c.setAttribute('aria-hidden', 'true'); track.append(c); }
+  reel.classList.add('live'); document.getElementById('ctrl').hidden = false;
+  const step = () => own[1].offsetLeft - own[0].offsetLeft;
+  const edge = () => reel.previousElementSibling.firstElementChild.getBoundingClientRect().left; // równo z nagłówkiem
+  const at = () => run ? run.currentTime / 1000 * PACE : 0;
+  const to = px => { run.currentTime = ((px % set) + set) % set / PACE * 1000; };
+  function build() { const old = set ? at() / set : 0; set = step() * own.length; run?.cancel(); run = track.animate([{ transform: 'none' }, { transform: `translateX(${-set}px)` }], { duration: set / PACE * 1000, iterations: Infinity }); to(old * set); flow(); }
+  // Zwalnia i rusza łagodnie zamiast nagle.
+  let speed = 1, tick; function flow() { cancelAnimationFrame(tick); const aim = held || over || from !== null || glide ? 0 : 1; (function go() { speed += (aim - speed) * .12; if (Math.abs(aim - speed) < .02) speed = aim; run.playbackRate = speed; if (speed !== aim) tick = requestAnimationFrame(go); })(); }
+  function slide(px) { cancelAnimationFrame(glide); const a = at(), t = performance.now(); (function go(now) { const k = Math.min(1, Math.max(0, (now - t) / 450)); to(a + px * (1 - (1 - k) ** 3)); glide = k < 1 ? requestAnimationFrame(go) : 0; if (!glide) flow(); })(t); flow(); }
+  build(); to(-edge()); new ResizeObserver(() => { if (step() * own.length !== set) build(); }).observe(own[0]);
+  document.getElementById('ctrl').addEventListener('click', e => { const go = +e.target.closest('[data-go]')?.dataset.go; if (go) { const w = step(), n = (at() + edge()) / w; slide(((go > 0 ? Math.floor(n + 1.05) : Math.ceil(n - 1.05)) - n) * w); } });
+  hold.addEventListener('click', () => { held = !held; hold.classList.toggle('held', held); hold.setAttribute('aria-label', held ? 'Wznów przesuwanie' : 'Zatrzymaj przesuwanie'); flow(); });
+  reel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { over = true; flow(); } });
+  reel.addEventListener('pointerleave', () => { over = false; flow(); });
+  reel.addEventListener('pointerdown', e => { if (e.button) return; cancelAnimationFrame(glide); glide = 0; from = e.clientX; moved = 0; });
+  addEventListener('pointermove', e => { if (from === null) return; const dx = e.clientX - from; if (!moved && Math.abs(dx) < 6) return; if (!moved) { reel.classList.add('drag'); flow(); run.playbackRate = speed = 0; } moved = 1; from = e.clientX; to(at() - dx); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (from === null) return; from = null; reel.classList.remove('drag'); flow(); });
+  reel.addEventListener('dragstart', e => e.preventDefault());
+  reel.addEventListener('click', e => { if (moved) e.preventDefault(); moved = 0; }, true); // przeciągnięcie to nie kliknięcie
+  reel.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); to(at() + e.deltaX); } }, { passive: false });
+  reel.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; over = true; reel.scrollLeft = 0; slide(((own.indexOf(e.target) * step() - edge() - at()) % set + set * 1.5) % set - set / 2); });
+  reel.addEventListener('focusout', () => { over = reel.matches(':hover'); flow(); });
+}
