@@ -57,9 +57,13 @@ jobs:
       # Serwer modelu dostaje nową wersję tylko wtedy, gdy zmieni się któryś z jego plików.
       - name: Wersja serwera modelu
         id: qwen
-        run: echo "obraz=$IMAGE:qwen-$(git ls-tree HEAD Dockerfile package-lock.json server/model.js server/llm.js server/llm-child.js server/match.js server/config.js | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: |
+          obraz="$IMAGE:qwen-$(git ls-tree HEAD Dockerfile package-lock.json server/model.js server/llm.js server/llm-child.js server/match.js server/config.js | sha256sum | cut -c1-16)"
+          echo "obraz=$obraz" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$obraz" >/dev/null 2>&1; then echo "jest=1" >> "$GITHUB_OUTPUT"; fi
       # Warstwa z modelem (2,6 GB) wysyła się tylko raz, potem jest brana z pamięci podręcznej w rejestrze.
       - uses: docker/build-push-action@v7
+        if: steps.qwen.outputs.jest != '1'
         with:
           context: .
           push: true

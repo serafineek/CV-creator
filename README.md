@@ -43,6 +43,10 @@ Zostaw najwyżej jedną replikę (`--max-replicas 1`): kolejka porównań i limi
 - Po istotnej zmianie dokumentów zmień datę `CONSENT` w `server/auth.js`. Zapisuje się przy zgodzie każdego nowego użytkownika.
 - Sekretów nie wrzucaj do repozytorium. Pliki `.env`, `data` i `models` są w `.gitignore`.
 
+## Podgląd pracy modelu
+
+Po zalogowaniu na konto administratora zakładka Oferta pokazuje „Jak to policzono”: pytania do Qwena, jego surowe odpowiedzi i czasy, tylko dla własnych porównań. Administratora wskazuje `ADMIN_EMAIL`, a bez niej `OPERATOR_EMAIL`. Do logów trafiają same kroki, oceny i czasy, bez treści CV i ogłoszeń.
+
 ## Jak liczony jest procent
 
 Wymagania pochodzą z listy w ogłoszeniu, a gdy jej nie ma, wypisuje je Qwen. Każde jest sprawdzane osobno. Oceny „tak” i „częściowo” liczą się tylko wtedy, gdy podany cytat naprawdę jest w CV. Obowiązkowe wymaganie to 2 punkty, mile widziane 1, spełnione częściowo daje połowę. Poziomy języków porównuje kod.

@@ -119,21 +119,25 @@ export function factsOf(cv) {
   return [...text('Stanowisko', cv?.role), ...text('Podsumowanie', cv?.summary), ...part('Doświadczenie', rows(cv?.exp).map(entry).filter(Boolean)), ...part('Wykształcenie', rows(cv?.edu).map(entry).filter(Boolean)), ...part('Projekty', rows(cv?.projects).map(entry).filter(Boolean)), ...text('Umiejętności', cv?.skills), ...text('Języki obce', cv?.langs), ...text('Certyfikaty', cv?.certs), ...text('Inne', cv?.other)].join('\n').slice(0, LIMITS.facts);
 }
 
-export async function match(ask, cv, ad, step = () => {}) {
+// note dostaje przebieg każdego kroku: kto oceniał, pytanie, surową odpowiedź modelu i czas.
+export async function match(ask, cv, ad, step = () => {}, note = () => {}) {
+  let last; const timed = async p => { const t = Date.now(), raw = await ask(p); last = { question: p.user, raw, ms: Date.now() - t }; return raw; };
   const facts = factsOf(cv); ad = ad.trim().slice(0, LIMITS.ad);
   step('Czytam ogłoszenie', 0);
   let needs = listed(ad);
   if (!needs.length) {
-    const r = await ask(PROMPTS.needs(ad)), seen = new Set();
+    const r = await timed(PROMPTS.needs(ad)), seen = new Set();
     needs = (Array.isArray(r?.wymagania) ? r.wymagania : []).filter(x => typeof x?.tekst === 'string' && x.tekst.trim() && !/nie ?określon|nie podano|^brak\b/i.test(x.tekst) && !seen.has(flat(x.tekst)) && seen.add(flat(x.tekst))).map(x => ({ text: x.tekst.trim(), nice: x.mile_widziane === true || SOFT.test(x.tekst) }));
   }
+  note({ kind: 'needs', by: last ? 'qwen' : 'code', count: needs.length, facts, ...last });
   if (!needs.length) throw Object.assign(new Error('needs'), { code: 'needs' });
   const items = [];
   for (const n of needs) {
     step(`Sprawdzam wymaganie ${items.length + 1} z ${needs.length}`, (items.length + 1) / (needs.length + 1));
-    const lang = language(n.text, facts); if (lang) { items.push({ ...n, ...lang }); continue; }
+    const lang = language(n.text, facts); if (lang) { items.push({ ...n, ...lang }); note({ kind: 'need', by: 'level', need: n.text, status: lang.status }); continue; }
     const sure = obvious(n.text, facts);
-    items.push({ ...n, ...(sure ? { status: 'yes', quote: bit(sure, n.text), why: '' } : judge(n.text, await ask(PROMPTS.check(facts, n.text)), facts)) });
+    items.push({ ...n, ...(sure ? { status: 'yes', quote: bit(sure, n.text), why: '' } : judge(n.text, await timed(PROMPTS.check(facts, n.text)), facts)) });
+    note({ kind: 'need', by: sure ? 'words' : 'qwen', need: n.text, status: items.at(-1).status, ...(!sure && last) });
   }
   return { score: score(items), items };
 }

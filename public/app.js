@@ -196,7 +196,7 @@ async function addPhoto(file) {
 }
 
 // Porównanie CV z ogłoszeniem. Liczy je model na serwerze, dla zalogowanych.
-let svc = null, run = null;
+let svc = null, run = null, trace = null; // trace: przebieg porównania, serwer wysyła go tylko administratorowi
 const WAIT = 1500;
 const cvText = () => { const c = doc.vers[doc.cur], on = id => !doc.hidden.includes(id), txt = k => on(k) ? c[k] : '', pick = k => !on(k) ? [] : c[k].map(e => ({ title: e.title, org: e.org, from: e.from, to: e.now ? 'obecnie' : e.to, desc: e.desc })).filter(e => e.title || e.org || e.desc);
   return { role: c.role, summary: txt('summary'), skills: txt('skills'), certs: txt('certs'), langs: txt('langs'), exp: pick('exp'), edu: pick('edu'), projects: pick('projects'), other: [txt('hobby'), ...c.custom.filter(x => on(x.id)).flatMap(x => [x.title, x.kind === 'entries' ? x.items.map(e => [e.title, e.org, e.desc].filter(Boolean).join(', ')).join('\n') : x.text])].filter(Boolean).join('\n') }; };
@@ -210,13 +210,24 @@ function showRun() {
   const b = $('match'); if (!b) return;
   $('run').hidden = !run; b.disabled = !!run || !svc?.on || !svc.left; $('ad').readOnly = !!run;
   $('matchnote').textContent = svc && !svc.on ? 'Sprawdzanie jest teraz wyłączone na tym serwerze.' : svc && !svc.left ? `Wykorzystano dzisiejszy limit (${svc.max}). Wróć jutro.` : svc ? `Zostało dziś: ${svc.left} z ${svc.max}. Zwykle trwa to od jednej do trzech minut.` : '';
+  const how = $('how'); if (how) { how.hidden = !trace?.length; if (trace?.length) { const l = $('howlist'), rows = trace.filter(s => s.kind !== 'end'); if (l.children.length > rows.length) l.innerHTML = ''; l.insertAdjacentHTML('beforeend', rows.slice(l.children.length).map(traceRow).join('')); $('howsum').textContent = traceSum(); } }
   if (run) { $('runtext').textContent = run.text + '…'; if (run.part) $('runbar').value = run.part; else $('runbar').removeAttribute('value'); }
+}
+const sec = ms => (ms / 1000).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
+const WHO = { code: 'Kod odczytał listę z ogłoszenia', level: 'Kod porównał poziomy językowe', words: 'Kod znalazł te same słowa w CV', qwen: 'Qwen' }, SAID = { yes: 'tak', part: 'częściowo', no: 'nie' };
+function traceRow(s) {
+  const head = s.kind === 'wake' ? 'Uruchomienie modelu' : s.kind === 'needs' ? `Wymagania w ogłoszeniu: ${s.count}` : s.need, by = s.kind === 'wake' ? sec(s.ms) : WHO[s.by] + (s.ms != null ? `, ${sec(s.ms)}` : '');
+  return `<li><b>${esc(head)}</b>${s.status ? `<em>${SAID[s.status]}</em>` : ''}<span>${esc(by)}</span>${s.raw !== undefined ? `<details><summary>Pytanie i odpowiedź modelu</summary><pre>${esc(s.question)}</pre><pre>${esc(JSON.stringify(s.raw, null, 1))}</pre></details>` : ''}${s.facts ? `<details><summary>CV w postaci, którą czyta model</summary><pre>${esc(s.facts)}</pre></details>` : ''}</li>`;
+}
+function traceSum() {
+  const q = trace.filter(s => s.by === 'qwen'), end = trace.find(s => s.kind === 'end'), all = q.reduce((a, s) => a + s.ms, 0);
+  return [q.length ? `Pytania do Qwena: ${q.length}, średnio ${sec(all / q.length)} na jedno.` : 'Na razie bez pytań do Qwena.', end ? `Całość trwała ${sec(end.ms)}.` : ''].join(' ');
 }
 const MATCHFAIL = { needs: 'Nie widzę wymagań w tym ogłoszeniu. Sprawdź, czy wklejono całą treść.', ad: 'Wklej całe ogłoszenie: od 80 do 12 000 znaków.', cv: 'Najpierw uzupełnij CV: doświadczenie, wykształcenie lub umiejętności.', busy: 'Dużo osób sprawdza teraz CV. Spróbuj ponownie za kilka minut.', active: 'Poprzednie sprawdzanie jeszcze trwa. Poczekaj, aż się skończy.', day: 'Wykorzystano dzisiejszy limit sprawdzeń. Wróć jutro.', slow: 'Sprawdzanie trwało zbyt długo. Spróbuj ponownie za chwilę.', login: 'Sesja wygasła. Zaloguj się ponownie.', net: 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.', none: 'Serwer uruchomił się ponownie i przerwał sprawdzanie. Spróbuj jeszcze raz.' };
 async function checkMatch() {
   if (run) return;
   if (doc.job.ad.trim().length < 80) { $('ad').focus(); return toast(MATCHFAIL.ad); }
-  const from = cvId, lang = doc.cur, sig = sign(), mine = run = { text: 'Wysyłam', part: 0 }; showRun();
+  const from = cvId, lang = doc.cur, sig = sign(), mine = run = { text: 'Wysyłam', part: 0 }; trace = null; showRun();
   let r = await api('POST', '/api/match', { cv: cvText(), ad: doc.job.ad }), out, error = r.error;
   if (r.ok) {
     mine.id = r.data.id; let miss = 0;
@@ -225,7 +236,7 @@ async function checkMatch() {
       if (mine.stop) { error = 'stop'; break; }
       r = await api('GET', '/api/match/' + mine.id);
       if (!r.ok) { if (r.error === 'net' && ++miss < 8) continue; error = r.error; break; }
-      miss = 0; const j = r.data;
+      miss = 0; const j = r.data; if (j.trace && j.trace.length !== trace?.length) trace = j.trace;
       if (j.state === 'done') out = j.result; else if (j.state === 'fail') error = j.error; else { mine.text = j.ahead ? `Czekam w kolejce, przed Tobą: ${j.ahead}` : j.text; mine.part = j.part; showRun(); }
     }
   }
@@ -248,6 +259,7 @@ function jobPanel() {
     ${doc.sample ? '<p class="info">Najpierw wpisz swoje dane. Teraz w formularzu jest przykładowa osoba.</p>' : ''}
     <div id="run" hidden><p id="runtext" role="status"></p><progress id="runbar" max="1"></progress><button type="button" data-do="stop">Przerwij</button></div>
     <div class="row"><button type="button" class="main" id="match" data-do="match" disabled>${r ? 'Sprawdź ponownie' : 'Sprawdź dopasowanie'}</button><small id="matchnote"></small></div>
+    <section class="how" id="how" hidden><h3>Jak to policzono</h3><p id="howsum"></p><ol id="howlist"></ol><small>Widzisz to tylko Ty, jako administrator. Przebieg zniknie po odświeżeniu strony.</small></section>
     <small>Treść CV bez imienia, kontaktu i zdjęcia przeczyta model Qwen na naszym serwerze. Wynik zapisze się razem z CV.</small>
     <hr><div class="row"><button type="button" data-do="dupe">Zrób kopię CV pod tę ofertę</button></div>`;
 }

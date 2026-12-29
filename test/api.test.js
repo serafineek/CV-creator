@@ -114,6 +114,15 @@ test('porównanie z ofertą: procent, braki, limit i prywatność', async () => 
   for (let i = 0; i < 2; i++) await finish(c, (await c.call('POST', '/api/match', { cv: CV, ad: AD })).body.id);
   assert.equal((await c.call('POST', '/api/match', { cv: CV, ad: AD })).body.error, 'day');
 });
+test('przebieg porównania widzi tylko administrator, a logi nie mają treści', async t => {
+  const { c, email } = await member('adm'), { c: other } = await member('zwykly'), { conf } = await import('../server/config.js'), log = t.mock.method(console, 'log', () => {});
+  conf.admin = email; t.after(() => { conf.admin = ''; });
+  jobs.setEngine({ on: true, wake: async () => {}, ask: async () => ({ cytat: '', ocena: 'nie', wyjasnienie: '' }) });
+  const go = async x => (await finish(x, (await x.call('POST', '/api/match', { cv: CV, ad: AD })).body.id)).trace;
+  const tr = await go(c); assert.deepEqual(tr.map(s => s.by || s.kind), ['wake', 'code', 'words', 'level', 'qwen', 'qwen', 'end']);
+  assert.match(tr[4].question, /prawo jazdy/); assert.equal(tr[4].raw.ocena, 'nie'); assert.equal(await go(other), undefined);
+  const text = log.mock.calls.map(x => x.arguments.join(' ')).join('\n'); assert.match(text, /wymaganie 4: nie \(Qwen/); assert.ok(!/SAP|AutoCAD|jazdy|Logistyk/.test(text), text);
+});
 test('strony mają nagłówki ochronne, a pliki spoza public nie wychodzą', async () => {
   for (const p of ['/', '/kreator', '/konto', '/regulamin', '/prywatnosc']) { const r = await fetch(O + p); assert.equal(r.status, 200, p); assert.match(r.headers.get('content-security-policy'), /default-src 'self'/); assert.ok(!(await r.text()).includes('{{'), p); }
   for (const p of ['/..%2fpackage.json', '/%2e%2e/server/config.js', '/.env', '/server/config.js']) assert.equal((await fetch(O + p)).status, 404, p);

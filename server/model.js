@@ -8,11 +8,12 @@ export const serve = (engine = { start, ask, rest }) => createServer(async (req,
   const out = (status, data) => res.headersSent || res.destroyed || res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(data));
   const gone = new AbortController(); res.on('close', () => { if (!res.writableEnded) gone.abort(); }); // strona przerwała pytanie
   try {
-    if (req.url === '/ready') { await engine.start(); return out(200, {}); }
+    const began = Date.now(), took = what => console.log(`${what} ${((Date.now() - began) / 1000).toFixed(1).replace('.', ',')} s`); // same czasy, bez treści
+    if (req.url === '/ready') { await engine.start(); if (Date.now() - began > 1000) took('Model wczytany, zajęło to'); return out(200, {}); }
     if (req.url === '/rest' && req.method === 'POST') { engine.rest(); return out(200, {}); }
     if (req.url !== '/ask' || req.method !== 'POST') return out(404, {});
     let s = ''; for await (const c of req.setEncoding('utf8')) if ((s += c).length > 2e5) return out(413, {});
-    out(200, { answer: await engine.ask(JSON.parse(s), gone.signal) });
+    const answer = await engine.ask(JSON.parse(s), gone.signal); took('Odpowiedź na jedno pytanie,'); out(200, { answer });
   } catch (e) { if (!gone.signal.aborted) { console.error('Model:', e?.code || e?.name || 'błąd'); out(500, { code: e?.code }); } }
 });
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

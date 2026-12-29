@@ -10,12 +10,19 @@ import { remote } from './remote.js';
 
 const jobs = new Map(), queue = []; let busy = false, engine = { ...(conf.modelUrl ? remote(conf.modelUrl) : { ask, rest }), on: conf.modelOn };
 export const setEngine = e => { engine = e; };
+const WORD = { yes: 'tak', part: 'częściowo', no: 'nie' }, sec = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
 async function work() {
   if (busy) return; const j = queue.shift(); if (!j) return engine.rest?.();
   busy = true; j.state = 'run'; const { cv, ad } = j; j.cv = j.ad = null;
+  // Do logów trafiają tylko kroki, oceny i czasy, bez treści CV i ogłoszenia. Pełny przebieg widzi administrator, tylko dla swoich porównań.
+  const began = Date.now(); let no = 0;
+  const note = s => {
+    j.trace?.push(s); const who = s.by === 'qwen' ? `Qwen, ${sec(s.ms)}` : 'kod';
+    console.log('Dopasowanie:', s.kind === 'wake' ? `model gotowy po ${sec(s.ms)}` : s.kind === 'needs' ? `wymagania: ${s.count} (${who})` : s.kind === 'need' ? `wymaganie ${++no}: ${WORD[s.status]} (${who})` : `koniec po ${sec(s.ms)}, wynik ${s.score}%`);
+  };
   try {
-    if (engine.wake) { j.text = 'Uruchamiam model, po przerwie trwa to kilka minut'; await engine.wake(j.stop.signal); }
-    j.result = await match(p => engine.ask(p, j.stop.signal), cv, ad, (text, part) => { j.text = text; j.part = part; }); j.state = 'done';
+    if (engine.wake) { j.text = 'Uruchamiam model, po przerwie trwa to kilka minut'; await engine.wake(j.stop.signal); note({ kind: 'wake', ms: Date.now() - began }); }
+    j.result = await match(p => engine.ask(p, j.stop.signal), cv, ad, (text, part) => { j.text = text; j.part = part; }, note); note({ kind: 'end', ms: Date.now() - began, score: j.result.score }); j.state = 'done';
   }
   catch (e) {
     j.state = 'fail'; j.error = j.stop.signal.aborted ? 'stop' : e.code || 'service';
@@ -34,7 +41,7 @@ export async function create(req) {
   if (queue.length >= conf.matchQueue) fail(503, 'busy');
   const row = await one('insert into matches (user_id, day, n) values ($1, current_date, 1) on conflict (user_id, day) do update set n = matches.n + 1 where matches.n < $2 returning day', me.id, conf.matchPerDay);
   if (!row) fail(429, 'day', { max: conf.matchPerDay });
-  const j = { id: randomUUID(), user: me.id, day: row.day, cv: b.cv, ad, state: 'wait', text: 'Czekam na swoją kolej', part: 0, stop: new AbortController() };
+  const j = { id: randomUUID(), user: me.id, day: row.day, cv: b.cv, ad, state: 'wait', text: 'Czekam na swoją kolej', part: 0, stop: new AbortController(), ...(conf.admin && me.email.toLowerCase() === conf.admin && { trace: [] }) };
   jobs.set(j.id, j); queue.push(j); work();
   return { id: j.id };
 }
@@ -42,5 +49,5 @@ export async function item(req, res, id) {
   const me = await need(req), j = jobs.get(id); if (!j || j.user !== me.id) fail(404, 'none');
   if (req.method === 'DELETE') { const at = queue.indexOf(j); j.stop.abort(); if (at >= 0) { queue.splice(at, 1); jobs.delete(id); await sql('update matches set n = greatest(n - 1, 0) where user_id = $1 and day = $2', j.user, j.day); } return { ok: true }; }
   if (req.method !== 'GET') fail(405, 'method');
-  return { state: j.state, text: j.text, part: j.part, ahead: queue.indexOf(j) + 1, error: j.error, result: j.result };
+  return { state: j.state, text: j.text, part: j.part, ahead: queue.indexOf(j) + 1, error: j.error, result: j.result, trace: j.trace };
 }
