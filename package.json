@@ -1,0 +1,28 @@
+{
+  "name": "kreator-cv",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "npm run build && node server/index.js",
+    "model": "node scripts/model.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/communication-email": "^1.0.0",
+    "@electric-sql/pglite": "^0.3.0",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "jspdf": "4.2.1",
+    "node-llama-cpp": "3.22.5",
+    "nodemailer": "^11.4.1",
+    "pdfjs-dist": "6.5.438",
+    "pg": "^8.13.0"
+  },
+  "overrides": {
+    "tar": "^8.2.3"
+  }
+}

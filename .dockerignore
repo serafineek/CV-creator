@@ -1,0 +1,12 @@
+node_modules
+models
+data
+.env
+.git
+test
+public/vendor
+Dockerfile
+docker-compose.yml
+*.md
+azure
+*.log

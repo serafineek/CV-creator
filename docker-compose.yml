@@ -1,0 +1,19 @@
+# Próba całości na własnym komputerze: strona z modelem i prawdziwa baza PostgreSQL.
+# E-maile nie są wysyłane, linki do potwierdzenia konta widać w: docker compose logs strona
+services:
+  strona:
+    build: .
+    image: kreator-cv
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      PUBLIC_URL: http://localhost:3000
+      DATABASE_URL: postgres://kreator:tylko-do-testow@baza:5432/kreator
+    depends_on:
+      baza: { condition: service_healthy }
+  baza:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: kreator, POSTGRES_PASSWORD: tylko-do-testow, POSTGRES_DB: kreator }
+    volumes: ["baza:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U kreator"], interval: 3s, retries: 20 }
+volumes:
+  baza:

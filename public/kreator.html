@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Edycja CV | Kreator CV</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css">
+</head>
+<body data-view="edit" data-tab="content" class="wait">
+<header>
+  <a class="mark" href="/" aria-label="Strona główna" title="Strona główna"><svg class="sign" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M21.700 2.500H7.700a5 5 0 00-5 5v17a5 5 0 005 5h11.500l2-4h-13A1.500 1.500 0 016.700 24V8A1.500 1.500 0 018.200 6.500h11.500z"/><path d="M9.500 10.500h5l3 5.840L24.300 2.500h5L19.600 22h-4z"/></svg></a>
+  <h1 class="docname"><input id="docname" aria-label="Nazwa CV, widoczna tylko tutaj" maxlength="80" spellcheck="false"><button type="button" id="docmenu" class="icon" popovertarget="files" aria-expanded="false" aria-label="Twoje CV i pliki" title="Twoje CV i pliki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></h1>
+  <span id="state" role="status"></span>
+  <div class="pair"><button type="button" id="undo" class="icon" disabled aria-label="Cofnij" title="Cofnij (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3"/></svg></button><button type="button" id="redo" class="icon" disabled aria-label="Ponów" title="Ponów (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h3"/></svg></button></div>
+  <button type="button" id="langbtn" class="quiet" data-tab-to="langs" title="Języki CV"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/></svg><span id="langname">Polski</span></button>
+  <button type="button" class="icon theme" data-theme-switch aria-label="Włącz ciemny motyw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z"/></svg></button>
+  <a id="me" class="btn" href="/konto">Zaloguj się</a>
+  <button type="button" id="save" class="main" disabled title="Pobierz PDF (Ctrl+P)">Pobierz PDF</button>
+</header>
+<div id="files" popover>
+  <div id="cvlist" role="menu" aria-label="Twoje CV"></div>
+  <button type="button" data-file="new">Nowe puste CV</button><button type="button" data-file="dupe">Zrób kopię tego CV</button><hr>
+  <button type="button" data-file="export">Pobierz kopię danych (JSON)</button><button type="button" data-file="import">Wczytaj kopię danych</button><hr>
+  <button type="button" data-file="clear">Wyczyść i zacznij od zera</button><button type="button" id="dropcv" data-file="drop">Usuń to CV</button>
+  <button type="button" class="phone" data-tab-to="langs" popovertarget="files" popovertargetaction="hide">Języki CV</button><button type="button" class="low" data-theme-switch><span>Włącz ciemny motyw</span></button>
+  <small id="where"></small><a class="btn phone" href="/konto">Konto</a>
+</div>
+<main>
+  <section id="edit" aria-label="Edytor">
+    <nav id="tabs" aria-label="Edytor"><button type="button" data-tab-to="content">Treść</button><button type="button" data-tab-to="look">Wygląd</button><button type="button" id="checkbtn" data-tab-to="check">Analiza<b id="badge" hidden></b></button><button type="button" data-tab-to="offer">Oferta</button><button type="button" id="pagebtn" data-go="page">Podgląd</button></nav>
+    <div id="panel"></div>
+  </section>
+  <section id="pane" aria-label="Podgląd CV">
+    <div id="over" hidden><span id="overtext" role="status"></span><button type="button" id="squeeze">Zmieść na jednej stronie</button></div>
+    <div id="scroll" tabindex="0" aria-label="Strony CV"><div id="sheets"></div></div>
+    <div id="view" role="toolbar" aria-label="Powiększenie podglądu"><span id="pageno"></span><button type="button" class="icon" id="zoomout" aria-label="Pomniejsz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><span id="zoom">100%</span><button type="button" class="icon" id="zoomin" aria-label="Powiększ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button><button type="button" data-fit="page">Cała strona</button><button type="button" data-fit="width">Szerokość</button></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden><span></span><button type="button">Cofnij</button></div>
+<span id="live" class="sr" aria-live="assertive"></span>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input id="open" type="file" accept=".json,application/json" hidden>
+
+<script src="/fonts.js"></script>
+<script src="/vendor/jspdf.umd.min.js"></script>
+<script src="/cv.js"></script>
+<script src="/sample.js"></script>
+<script src="/translate.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

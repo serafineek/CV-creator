@@ -1,0 +1,31 @@
+/* Wspólne dla całej strony: czcionka, kolory, przyciski i pola. */
+@font-face{font-family:Mona;src:url(/vendor/mona-latin-ext.woff2) format('woff2');font-weight:200 900;font-stretch:75% 125%;font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20CF}
+@font-face{font-family:Mona;src:url(/vendor/mona-latin.woff2) format('woff2');font-weight:200 900;font-stretch:75% 125%;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{color-scheme:light;
+ --bg:light-dark(#fff,#1c1d1f);--desk:light-dark(#f4f5f6,#141516);--soft:light-dark(#f4f5f6,#27292c);--hover:light-dark(#ebedef,#303236);
+ --ink:light-dark(#1b1d20,#eeeff1);--mute:light-dark(#5f656d,#a4a9b1);--line:light-dark(#e3e5e8,#34373b);--edge:light-dark(#8b9199,#747a83);
+ --act:light-dark(#1b1d20,#eeeff1);--on:light-dark(#fff,#1b1d20);--pick:light-dark(#1a62d6,#7fb0ff);--wash:light-dark(#eaf1fd,#1f2d44);
+ --good:light-dark(#187344,#6fcf9b);--bad:light-dark(#b3321f,#ff9c8a);--warn:light-dark(#fdf3dc,#3a3120);
+ --lift:0 1px 2px #14182014,0 4px 14px #14182012}
+:root[data-theme=dark]{color-scheme:dark}
+.sign{flex:none;stroke:none!important}.sign path{fill:currentColor}.sign path+path{fill:var(--pick)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Mona,system-ui,sans-serif;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,figure{margin:0}b{font-weight:600}small{font-size:13px;color:var(--mute)}
+a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--edge)}a:hover{text-decoration-color:currentColor}
+button,input,textarea,select{font:inherit;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:550;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s}
+button:hover,.btn:hover{background:var(--hover)}
+button.main,.btn.main{background:var(--act);border-color:var(--act);color:var(--on)}button.main:hover,.btn.main:hover{background:color-mix(in srgb,var(--act) 85%,var(--bg))}
+button.quiet{border-color:transparent;background:none;color:var(--mute)}button.quiet:hover{background:var(--hover);color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--pick);outline-offset:2px}
+input:not([type=checkbox],[type=range],[type=color],[type=file]),textarea,select{width:100%;min-height:38px;padding:7px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--bg)}
+:is(input,textarea,select):not([type=checkbox],[type=range]):focus{outline:2px solid var(--pick);outline-offset:-1px;border-color:var(--pick)}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--pick);flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(pointer:coarse){button,.btn,input:not([type=checkbox],[type=range],[type=color],[type=file]),select{min-height:44px}input,textarea,select{font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.theme{width:36px;padding:0;border-color:transparent;background:none;color:var(--mute)}.theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}.theme:hover{color:var(--ink)}
+.low{display:none}@media(max-width:899px){.theme{display:none}.low{display:flex}}
+.swap *,.swap ::before,.swap ::after{transition:none!important}
