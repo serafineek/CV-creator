@@ -49,8 +49,18 @@ function fill(d) {
     font: CV.FONTS.includes(d.font) ? d.font : null, lead: num(d.lead, .85, 1.3, 1), margin: num(d.margin, 10, 22, null), hidden: Array.isArray(d.hidden) ? d.hidden.filter(x => typeof x === 'string') : [],
     order: Array.isArray(d.order) ? d.order.filter(x => typeof x === 'string') : null, sample: !!d.sample, photo: photo(d.photo), job: job(d.job), cur: vers[d.cur] ? d.cur : Object.keys(vers)[0], vers };
 }
+// Szablon branżowy ma własny kolor i zmyśloną osobę z tej branży. Osoba podmienia się tylko wtedy, gdy przykład jest nietknięty.
+const inkFor = k => { const T = CV.TPL[k], now = CV.TPL[doc.tpl]; return T.trade ? T.ink : now.trade && doc.color === now.ink ? LOOK.color : doc.color; };
+const sampleFor = k => fill(CV.TPL[k].sample || SAMPLE), pristine = () => doc.sample && [SAMPLE, ...Object.values(CV.TPL).map(t => t.sample)].some(s => s && JSON.stringify(fill(s).vers) === JSON.stringify(doc.vers));
+function pick(k) { const own = pristine() && sampleFor(k); doc.color = inkFor(k); doc.tpl = k; if (own) Object.assign(doc, { vers: own.vers, cur: own.cur }); moreFonts(); }
+// Kroje szablonów branżowych są duże, więc wczytują się dopiero, gdy są potrzebne.
+const useFonts = keys => Promise.all(keys.map(key => { const [fam, st] = key.split('-'), f = new FontFace(fam, Uint8Array.from(atob(CV_FONTS[key]), c => c.charCodeAt(0)), { weight: st === 'Bold' ? '700' : '400' }); document.fonts.add(f); return f.load(); }));
+let extra; function moreFonts() {
+  if (!CV.TPL[doc.tpl].trade && tab !== 'look') return Promise.resolve();
+  return extra ??= new Promise((ok, no) => { const had = new Set(Object.keys(CV_FONTS)), s = document.createElement('script'); s.src = '/fonts-more.js'; s.onload = () => useFonts(Object.keys(CV_FONTS).filter(k => !had.has(k))).then(ok, no); s.onerror = no; document.head.append(s); }).then(() => render()).catch(() => { extra = null; toast('Nie udało się wczytać krojów pisma tego szablonu. Sprawdź połączenie.'); });
+}
 // cv to widok na bieżącą wersję językową, z którego korzysta silnik PDF.
-const flat = (tpl = doc.tpl) => ({ ...doc.vers[doc.cur], tpl, size: doc.size, color: doc.color, order: doc.order, font: doc.font, lead: doc.lead, margin: doc.margin, hidden: doc.hidden, lang: doc.cur, photo: doc.photo?.on ? { src: doc.photo.out, shape: doc.photo.shape } : null });
+const flat = (tpl = doc.tpl, own) => ({ ...(own ? own.vers[own.cur] : doc.vers[doc.cur]), tpl, size: doc.size, color: tpl === doc.tpl ? doc.color : inkFor(tpl), order: doc.order, font: doc.font, lead: doc.lead, margin: doc.margin, hidden: doc.hidden, lang: doc.cur, photo: doc.photo?.on ? { src: doc.photo.out, shape: doc.photo.shape } : null });
 const langName = l => CV.HEADS[l].lang;
 
 // Formularz. Każda część CV to karta: otwierasz ją, przeciągasz i ukrywasz.
@@ -114,16 +124,17 @@ const card = (id, i) => { const open = secs.has(id), fixed = i === undefined, of
   <div class="head">${fixed ? '<span class="icon"></span>' : grip('secs', i, n)}<button type="button" class="open" data-do="sec" data-k="${id}" aria-expanded="${open}"><span><b>${esc(n)}</b><small>${esc(secInfo(id))}</small></span>${svgIcon('chev')}</button>${fixed ? '' : icon('hide', id, 0, off ? `Pokaż w CV: ${n}` : `Ukryj w CV: ${n}`, off ? 'off' : 'eye')}</div>
   <div class="slide"${open ? '' : ' inert'}><div><div class="body">${secBody(id)}</div></div></div></section>`; };
 
-const tile = ([id, t]) => `<button type="button" data-do="tpl" data-k="${id}" aria-pressed="${doc.tpl === id}" title="${t.note}"><i></i><span>${t.name}</span></button>`;
+const tile = ([id, t]) => `<button type="button" data-do="tpl" data-k="${id}" aria-pressed="${doc.tpl === id}" title="${t.note}"><i></i><span>${t.name}${t.trade ? `<small>${t.ats ? 'Pod ATS' : 'Dwie kolumny'}</small>` : ''}</span></button>`;
 const FONT = [['', 'Z szablonu'], ['Carlito', 'Miękka'], ['LiberationSans', 'Prosta'], ['LiberationSerif', 'Szeryfowa']];
 const mm = () => doc.margin ?? Math.round(CV.TPL[doc.tpl].margin / 2.8346);
 const PANEL = {
   content: () => `${doc.sample ? '<div class="info row"><span>To przykładowa osoba. Kliknij dowolny fragment CV, żeby zobaczyć, jak działa edycja.</span><div class="row"><button type="button" class="main" data-do="take">Wgraj swoje CV</button><button type="button" data-do="clear">Zacznij od pustego</button></div></div>' : ''}
     ${card('who')}<div class="cards" data-sort="secs">${CV.order(cv).map(card).join('')}</div>${card('rodo')}
     <div id="newsec"><b>Dodaj sekcję</b><div class="row">${PRESET.map(([n, k], i) => `<button type="button" data-do="own" data-k="${k}" data-i="${i}">${n}</button>`).join('')}</div></div>`,
-  look: () => `<h2>Szablon</h2><h3>Pod systemy ATS</h3><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].ats).map(tile).join('')}</div>
-    <h3>Do wysłania mailem</h3><small>Dwie kolumny. Na portalach rekrutacyjnych lepiej użyć szablonu pod ATS.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => !e[1].ats).map(tile).join('')}</div>
-    <hr><h2>Kolor</h2><div id="colors" role="group" aria-label="Kolor">${COLORS.map(([v, n]) => `<button type="button" data-do="color" data-k="${v}" aria-pressed="${doc.color === v}" aria-label="${n}" title="${n}"><i style="background:${v}"></i></button>`).join('')}<label title="Własny kolor"><input type="color" id="ink" value="${doc.color}"><span>Własny</span></label></div>
+  look: () => `<h2>Szablon</h2><h3>Pod systemy ATS</h3><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].ats && !e[1].trade).map(tile).join('')}</div>
+    <h3>Dla branż</h3><small>Wygląd dobrany do zawodu. Na portale rekrutacyjne wybierz te z podpisem „Pod ATS”.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].trade).map(tile).join('')}</div>
+    <h3>Do wysłania mailem</h3><small>Dwie kolumny. Na portalach rekrutacyjnych lepiej użyć szablonu pod ATS.</small><div class="tpls">${Object.entries(CV.TPL).filter(e => !e[1].ats && !e[1].trade).map(tile).join('')}</div>
+    <hr><h2>Kolor</h2><div id="colors" role="group" aria-label="Kolor">${[...(CV.TPL[doc.tpl].trade ? [[CV.TPL[doc.tpl].ink, 'Kolor szablonu']] : []), ...COLORS].map(([v, n]) => `<button type="button" data-do="color" data-k="${v}" aria-pressed="${doc.color === v}" aria-label="${n}" title="${n}"><i style="background:${v}"></i></button>`).join('')}<label title="Własny kolor"><input type="color" id="ink" value="${doc.color}"><span>Własny</span></label></div>
     <hr><h2>Tekst i odstępy</h2><div class="field"><b>Czcionka</b>${choice('font', FONT, doc.font || '', 'Czcionka')}</div>
     <label class="slider">Wielkość tekstu <output>${Math.round(doc.size / .105)}%</output><input type="range" data-look="size" min="85" max="115" step="1" value="${Math.round(doc.size / .105)}"></label>
     <label class="slider">Odstępy między wierszami <output>${Math.round(doc.lead * 100)}%</output><input type="range" data-look="lead" min="85" max="130" step="1" value="${Math.round(doc.lead * 100)}"></label>
@@ -139,7 +150,7 @@ const PANEL = {
     <small id="how"></small><div id="prog" hidden><p id="progtext" role="status"></p><progress id="bar" max="1"></progress></div>
     <div class="row"><button type="button" class="main" id="translate" data-do="translate" disabled>Przetłumacz CV</button><button type="button" data-do="copy">Skopiuj bez tłumaczenia</button></div>`; }
 };
-const thumbs = () => { for (const b of document.querySelectorAll('.tpls button')) b.firstElementChild.innerHTML = CV.svg(CV.layout(flat(b.dataset.k)), 1).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"'); };
+const thumbs = () => { const list = document.querySelectorAll('.tpls button'), fresh = list.length && pristine(); for (const b of list) b.firstElementChild.innerHTML = CV.svg(CV.layout(flat(b.dataset.k, fresh && sampleFor(b.dataset.k))), 1).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"'); };
 
 function form() {
   cv = flat(); const box = $('panel'), at = box.scrollTop;
@@ -150,7 +161,7 @@ function form() {
   $('langname').textContent = langName(doc.cur); $('docname').value = cvs.find(c => c.id === cvId)?.name ?? ''; fileMenu(); tools();
   thumbs(); engineInfo(); showBusy(); if (tab === 'offer') matchInfo(); if (tab === 'check') { showReview(); audit(); }
 }
-function openTab(t) { tab = t; if (document.body.dataset.view === 'page') view('edit'); form(); $('panel').scrollTop = 0; }
+function openTab(t) { tab = t; if (t === 'look') moreFonts(); if (document.body.dataset.view === 'page') view('edit'); form(); $('panel').scrollTop = 0; }
 function fold(el, on, set, key) { on ? set.add(key) : set.delete(key); el.classList.toggle('open', on); el.querySelector('.open').setAttribute('aria-expanded', on); el.querySelector('.slide').inert = !on; }
 // Otwiera pole, do którego należy kliknięty fragment CV albo uwaga z analizy.
 function reveal(id, ref) {
@@ -398,6 +409,7 @@ function glow(jump) {
   if (jump && hit[0]) { const r = hit[0].getBoundingClientRect(), box = $('scroll').getBoundingClientRect(); if (r.top < box.top + 20 || r.bottom > box.bottom - 70) $('scroll').scrollBy({ top: r.top - box.top - box.height * .35, behavior: 'instant' }); }
 }
 function render() {
+  if (CV.TPL[doc.tpl].trade && !extra) moreFonts();
   cv = flat(); last = CV.layout(cv); thumbs();
   for (const el of document.querySelectorAll('[data-card]')) { const s = el.querySelector('.head .open span'), id = el.dataset.card; s.firstElementChild.textContent = navName(id); s.lastElementChild.textContent = secInfo(id); }
   for (const d of document.querySelectorAll('[data-item]')) {
@@ -490,7 +502,7 @@ async function save(filename, data, type) {
 }
 
 function view(v) { document.body.dataset.view = v; for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', v === 'page'); if (v === 'page') { size(); pageNo(); } }
-const getPdf = () => save(CV.fileName(flat()) + (Object.keys(doc.vers).length > 1 ? '_' + doc.cur.toUpperCase() : '') + '.pdf', CV.pdf(flat()).buffer, 'application/pdf');
+const getPdf = async () => { await moreFonts(); return save(CV.fileName(flat()) + (Object.keys(doc.vers).length > 1 ? '_' + doc.cur.toUpperCase() : '') + '.pdf', CV.pdf(flat()).buffer, 'application/pdf'); };
 
 async function start() {
   const oops = t => { $('overtext').textContent = t; $('squeeze').hidden = true; $('over').hidden = false; };
@@ -507,9 +519,9 @@ async function start() {
     const mine = readLocal(cvId); doc = fill(mine || SAMPLE); status(mine ? 'Zapisano w tej przeglądarce' : '');
   }
   fresh();
-  const tpl = q.get('szablon'), tone = '#' + q.get('kolor'); if (tpl && Object.hasOwn(CV.TPL, tpl)) { doc.tpl = tpl; if (COLORS.some(c => c[0] === tone)) doc.color = tone; commit(); }
+  const tpl = q.get('szablon'), tone = '#' + q.get('kolor'); if (tpl && Object.hasOwn(CV.TPL, tpl)) { pick(tpl); if (COLORS.some(c => c[0] === tone)) doc.color = tone; commit(); }
   if (location.hash === '#oferta') tab = 'offer';
-  document.body.classList.remove('wait'); $('save').disabled = false; view('edit'); form(); render();
+  document.body.classList.remove('wait'); $('save').disabled = false; view('edit'); form(); render(); moreFonts();
   if (location.hash === '#wgraj') askFile();
 }
 addEventListener('beforeunload', e => { if (waiting.size) { push(); e.preventDefault(); } });
@@ -617,10 +629,10 @@ panel.addEventListener('click', e => {
   if (act === 'copy') { const c = structuredClone(doc.vers[doc.cur]); if (c.rodoText.trim() === CV.HEADS[doc.cur].rodo) c.rodoText = CV.HEADS[target].rodo; return putVersion(target, c, `Skopiowano treść do wersji: ${langName(target).toLowerCase()}.`); }
 
   const before = structuredClone(doc), back = () => { doc = before; form(); soon(); }; let focus = `[data-do="${act}"][data-k="${k}"]`;
-  if (act === 'tpl') doc.tpl = k;
+  if (act === 'tpl') pick(k);
   if (act === 'color') doc.color = k;
   if (act === 'font') doc.font = k || null;
-  if (act === 'relook') Object.assign(doc, { size: LOOK.size, lead: 1, margin: null, font: null, order: null });
+  if (act === 'relook') Object.assign(doc, { size: LOOK.size, lead: 1, margin: null, font: null, order: null, ...(CV.TPL[doc.tpl].trade && { color: CV.TPL[doc.tpl].ink }) });
   if (act === 'hide') doc.hidden = doc.hidden.includes(k) ? doc.hidden.filter(x => x !== k) : [...doc.hidden, k];
   if (act === 'shape') doc.photo.shape = k;
   if (act === 'unphoto') { doc.photo = null; toast('Usunięto zdjęcie.', back); focus = '[data-do=photo]'; }
@@ -731,11 +743,7 @@ addEventListener('keydown', e => {
 
 if (!window.jspdf || !window.CV_FONTS) { $('overtext').textContent = 'Nie udało się wczytać kreatora. Odśwież stronę.'; $('squeeze').hidden = true; $('over').hidden = false; }
 else {
-  for (const [key, data] of Object.entries(CV_FONTS)) {
-    const [fam, st] = key.split('-');
-    const f = new FontFace(fam, Uint8Array.from(atob(data), c => c.charCodeAt(0)), { weight: st === 'Bold' ? '700' : '400' });
-    document.fonts.add(f); f.load();
-  }
+  useFonts(Object.keys(CV_FONTS));
   start();
 }
 }

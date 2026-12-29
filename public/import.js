@@ -55,7 +55,7 @@ function gutter(segs) {
 }
 function rowsOf(segs, page) {
   const out = []; segs.sort((a, b) => b.y - a.y || a.x - b.x);
-  for (const s of segs) { const l = out.at(-1); if (l && Math.abs(l.y - s.y) < 2.5 && !section(l.t)) { l.t += '\t' + s.t.trim(); l.r = Math.max(l.r, s.r); l.n += s.n; l.b += s.b; l.size = Math.max(l.size, s.size); } else out.push({ ...s, t: s.t.trim(), page }); }
+  for (const s of segs) { const l = out.at(-1); if (l && Math.abs(l.y - s.y) < 2.5 && (!section(l.t) || /:$/.test(l.t))) { l.t += '\t' + s.t.trim(); l.r = Math.max(l.r, s.r); l.n += s.n; l.b += s.b; l.size = Math.max(l.size, s.size); } else out.push({ ...s, t: s.t.trim(), page }); }
   return out;
 }
 async function fromPdf(lib, buffer) {
