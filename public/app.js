@@ -118,7 +118,7 @@ const tile = ([id, t]) => `<button type="button" data-do="tpl" data-k="${id}" ar
 const FONT = [['', 'Z szablonu'], ['Carlito', 'Miękka'], ['LiberationSans', 'Prosta'], ['LiberationSerif', 'Szeryfowa']];
 const mm = () => doc.margin ?? Math.round(CV.TPL[doc.tpl].margin / 2.8346);
 const PANEL = {
-  content: () => `${doc.sample ? '<div class="info row"><span>To przykładowa osoba. Kliknij dowolny fragment CV, żeby zobaczyć, jak działa edycja.</span><button type="button" data-do="clear">Zacznij od pustego CV</button></div>' : ''}
+  content: () => `${doc.sample ? '<div class="info row"><span>To przykładowa osoba. Kliknij dowolny fragment CV, żeby zobaczyć, jak działa edycja.</span><div class="row"><button type="button" class="main" data-do="take">Wgraj swoje CV</button><button type="button" data-do="clear">Zacznij od pustego</button></div></div>' : ''}
     ${card('who')}<div class="cards" data-sort="secs">${CV.order(cv).map(card).join('')}</div>${card('rodo')}
     <div id="newsec"><b>Dodaj sekcję</b><div class="row">${PRESET.map(([n, k], i) => `<button type="button" data-do="own" data-k="${k}" data-i="${i}">${n}</button>`).join('')}</div></div>`,
   look: () => `<h2>Szablon</h2><h3>Pod systemy ATS</h3><div class="tpls">${Object.entries(CV.TPL).filter(e => e[1].ats).map(tile).join('')}</div>
@@ -510,6 +510,7 @@ async function start() {
   const tpl = q.get('szablon'), tone = '#' + q.get('kolor'); if (tpl && Object.hasOwn(CV.TPL, tpl)) { doc.tpl = tpl; if (COLORS.some(c => c[0] === tone)) doc.color = tone; commit(); }
   if (location.hash === '#oferta') tab = 'offer';
   document.body.classList.remove('wait'); $('save').disabled = false; view('edit'); form(); render();
+  if (location.hash === '#wgraj') askFile();
 }
 addEventListener('beforeunload', e => { if (waiting.size) { push(); e.preventDefault(); } });
 addEventListener('visibilitychange', () => { if (document.hidden) push(); });
@@ -610,6 +611,7 @@ panel.addEventListener('click', e => {
   if (act === 'dupe') return dupe();
   if (act === 'photo') return $('photo').click();
   if (act === 'clear') return clear();
+  if (act === 'take') return askFile();
   if (act === 'translate') return translate();
   if (act === 'copytext') { navigator.clipboard.writeText($('raw').textContent).then(() => toast('Skopiowano tekst.'), () => toast('Zaznacz tekst i skopiuj go ręcznie.')); return; }
   if (act === 'copy') { const c = structuredClone(doc.vers[doc.cur]); if (c.rodoText.trim() === CV.HEADS[doc.cur].rodo) c.rodoText = CV.HEADS[target].rodo; return putVersion(target, c, `Skopiowano treść do wersji: ${langName(target).toLowerCase()}.`); }
@@ -646,7 +648,7 @@ $('files').addEventListener('click', e => {
   const b = e.target.closest('[data-file]'); if (!b) return; $('files').hidePopover(); const a = b.dataset.file;
   if (a === 'open') openCv(b.dataset.k);
   if (a === 'new') { if (newCv('Nowe CV', fill({ v: 2, tpl: doc.tpl, color: doc.color, vers: { pl: {} } }))) { secs.clear(); secs.add('who'); tab = 'content'; form(); render(); $('name').focus(); } }
-  if (a === 'dupe') dupe(); if (a === 'clear') clear(); if (a === 'drop') dropCv(); if (a === 'import') $('open').click();
+  if (a === 'dupe') dupe(); if (a === 'clear') clear(); if (a === 'drop') dropCv(); if (a === 'import') $('open').click(); if (a === 'take') askFile();
   if (a === 'export') save(CV.fileName(cv) + '.json', JSON.stringify(doc, null, 1), 'application/json');
 });
 $('docname').addEventListener('input', e => { const c = cvs.find(c => c.id === cvId); c.name = e.target.value.trim().slice(0, 80) || 'CV bez nazwy'; acct ? store() : saveIndex(); fileMenu(); });
@@ -660,6 +662,60 @@ $('open').addEventListener('change', async e => {
     doc = fill(d); form(); soon(); toast('Wczytano kopię.', () => { doc = before; form(); soon(); });
   } catch { toast('To nie jest kopia danych z tego kreatora.'); }
 });
+// Gotowe CV z PDF lub Worda. Plik czyta przeglądarka, nic nie idzie na serwer.
+let taken = null, takeNo = 0;
+const count = (n, a, b, c) => `${n} ${many(n, a, b, c)}`;
+function takeBox(html) { $('take').innerHTML = `<h2 id="takehead">Wgraj gotowe CV</h2>${html}`; if (!$('take').open) $('take').showModal(); }
+function askFile(why) {
+  taken = null; takeNo++;
+  takeBox(`${why ? `<p class="bad" role="alert">${esc(why)}</p>` : '<p>Kreator przepisze dane z pliku do swoich pól. Potem sprawdzisz je i poprawisz.</p>'}
+    <button type="button" id="spot" data-take="pick"><b>Wybierz plik PDF lub Word</b><small>albo upuść go tutaj</small></button>
+    <small>Plik zostaje na Twoim komputerze. Odczytuje go przeglądarka.</small><div class="row end"><button type="button" data-take="close">Anuluj</button></div>`);
+}
+async function takeFile(f) {
+  if (!f) return; const no = ++takeNo, kind = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? 'pdf' : /\.docx$/i.test(f.name) ? 'docx' : '';
+  if (!kind) return askFile(/\.(doc|odt|rtf|pages)$/i.test(f.name) ? 'Tego formatu kreator nie czyta. Otwórz plik w swoim edytorze i zapisz go jako PDF albo .docx.' : 'Wybierz plik PDF albo .docx.');
+  if (f.size > 15e6) return askFile('Ten plik ma ponad 15 MB. Zapisz go w mniejszym rozmiarze i spróbuj ponownie.');
+  takeBox('<p role="status">Czytam plik…</p>');
+  try {
+    await import('./import.js'); const data = await f.arrayBuffer(), lines = kind === 'pdf' ? await CVIN.fromPdf(await loadPdfjs(), data) : await CVIN.fromDocx(data);
+    if (no !== takeNo || !$('take').open) return; taken = { ...CVIN.parse(lines), file: f.name.replace(/\.\w+$/, '') }; showTaken();
+  } catch (e) {
+    if (no !== takeNo || !$('take').open) return;
+    askFile(e.code === 'scan' ? 'W tym pliku nie ma tekstu, jest tylko obraz strony, na przykład skan. Kreator nie odczyta z niego danych. Systemy rekrutacyjne też mogą mieć z nim kłopot.' : e.name === 'PasswordException' ? 'Ten PDF jest chroniony hasłem. Zapisz go bez hasła i spróbuj ponownie.' : 'Nie udało się odczytać tego pliku. Zapisz CV jeszcze raz jako PDF i spróbuj ponownie.');
+  }
+}
+function showTaken() {
+  const c = taken.cv, n = s => CV.lines(s).length, rows = [], check = [], add = (a, b) => b && rows.push([a, b]);
+  add('Dane', [c.name, c.role].filter(Boolean).join(', ')); add('Kontakt', [c.email, c.phone, c.city, ...CV.lines(c.links)].filter(Boolean).join(', '));
+  add('Podsumowanie', c.summary && 'jest'); add('Doświadczenie', c.exp.map(e => e.title || e.org).filter(Boolean).join(', ') || c.exp.length && count(c.exp.length, 'wpis', 'wpisy', 'wpisów'));
+  add('Wykształcenie', c.edu.map(e => e.org || e.title).filter(Boolean).join(', ')); add('Umiejętności', c.skills && CV.lines(c.skills).join(', ').slice(0, 140)); add('Języki', CV.lines(c.langs).join(', '));
+  add('Certyfikaty', c.certs && count(n(c.certs), 'pozycja', 'pozycje', 'pozycji')); add('Projekty', c.projects.length && count(c.projects.length, 'projekt', 'projekty', 'projektów')); add('Zainteresowania', c.hobby); add('Inne sekcje', c.custom.map(s => s.title).join(', '));
+  const none = [['name', 'imienia i nazwiska'], ['email', 'adresu e-mail'], ['phone', 'telefonu']].filter(([k]) => !c[k]).map(x => x[1]); if (none.length) check.push(`Nie znaleziono: ${none.join(', ')}.`);
+  if (!c.exp.length && !c.edu.length) check.push('Nie znaleziono doświadczenia ani wykształcenia. Układ pliku może być zbyt nietypowy.');
+  const part = [...c.exp, ...c.edu].filter(e => !e.title || !e.org || !e.to && !e.now).length; if (part) check.push(`${count(part, 'wpis ma', 'wpisy mają', 'wpisów ma')} puste pole: nazwę, firmę, szkołę albo datę.`);
+  if (taken.lost.length) check.push(`${count(taken.lost.length, 'wiersz nie pasował', 'wiersze nie pasowały', 'wierszy nie pasowało')} do żadnego pola. ${taken.lost.length > 1 ? 'Są' : 'Jest'} w ukrytej sekcji „Do uporządkowania”.`);
+  if (taken.skipped.length) check.push(`Pominięto: ${taken.skipped.join(', ').toLowerCase()}. W CV nie są potrzebne.`);
+  takeBox(`<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
+    <div class="info"><b>Porównaj wynik z oryginałem</b><p>Automatyczny odczyt może się pomylić, zwłaszcza w firmach i datach.</p>${check.length ? `<ul>${check.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>
+    <div class="row end"><button type="button" data-take="close">Anuluj</button>${doc.sample ? '<button type="button" class="main" data-take="put">Wstaw do kreatora</button>' : '<button type="button" data-take="put">Zastąp obecne CV</button><button type="button" class="main" data-take="fresh">Utwórz nowe CV</button>'}</div>`);
+  $('take').querySelector('.main').focus();
+}
+function putTaken(apart) {
+  const { cv: c, lang, lost, file } = taken, before = doc, hidden = [], custom = [...c.custom];
+  if (lost.length) { custom.push({ id: 'own-reszta', kind: 'bullets', title: 'Do uporządkowania', text: lost.join('\n'), items: [] }); hidden.push('own-reszta'); }
+  const one = v => v.length ? v : [{}], d = fill({ v: 2, tpl: doc.tpl, size: doc.size, color: doc.color, font: doc.font, lead: doc.lead, margin: doc.margin, hidden, cur: lang, vers: { [lang]: { ...c, custom, exp: one(c.exp), edu: one(c.edu) } } });
+  $('take').close(); secs.clear(); secs.add('who'); tab = 'content';
+  if (apart) { if (!newCv(file, d)) return; form(); render(); toast('Utworzono nowe CV z danymi z pliku.'); }
+  else { doc = d; form(); soon(); toast('Wstawiono dane z pliku.', () => { doc = before; form(); soon(); }); }
+  view('edit'); panel.scrollTop = 0;
+}
+$('take').addEventListener('click', e => { const a = e.target.closest('[data-take]')?.dataset.take; if (a === 'pick') $('cvfile').click(); if (a === 'close') $('take').close(); if (a === 'put') putTaken(); if (a === 'fresh') putTaken(true); });
+$('take').addEventListener('close', () => { takeNo++; if (location.hash === '#wgraj') history.replaceState(null, '', location.pathname + location.search); });
+$('cvfile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; takeFile(f); });
+// Plik upuszczony obok pola nie może zamknąć kreatora i otworzyć się w jego miejscu.
+addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); $('spot')?.classList.toggle('over', !!e.target.closest?.('#spot')); } });
+addEventListener('drop', e => { if (!e.dataTransfer?.files.length || e.defaultPrevented) return; e.preventDefault(); const f = e.dataTransfer.files[0]; if (doc && (/\.(pdf|docx)$/i.test(f.name) || $('take').open)) takeFile(f); });
 $('toast').lastElementChild.addEventListener('click', () => { undo?.(); $('toast').hidden = true; });
 $('save').addEventListener('click', getPdf); $('squeeze').addEventListener('click', squeeze);
 $('undo').addEventListener('click', () => travel(past, future)); $('redo').addEventListener('click', () => travel(future, past));

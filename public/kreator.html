@@ -21,7 +21,7 @@
 </header>
 <div id="files" popover>
   <div id="cvlist" role="menu" aria-label="Twoje CV"></div>
-  <button type="button" data-file="new">Nowe puste CV</button><button type="button" data-file="dupe">Zrób kopię tego CV</button><hr>
+  <button type="button" data-file="new">Nowe puste CV</button><button type="button" data-file="take">Wgraj gotowe CV (PDF, Word)</button><button type="button" data-file="dupe">Zrób kopię tego CV</button><hr>
   <button type="button" data-file="export">Pobierz kopię danych (JSON)</button><button type="button" data-file="import">Wczytaj kopię danych</button><hr>
   <button type="button" data-file="clear">Wyczyść i zacznij od zera</button><button type="button" id="dropcv" data-file="drop">Usuń to CV</button>
   <button type="button" class="phone" data-tab-to="langs" popovertarget="files" popovertargetaction="hide">Języki CV</button><button type="button" class="low" data-theme-switch><span>Włącz ciemny motyw</span></button>
@@ -38,9 +38,11 @@
     <div id="view" role="toolbar" aria-label="Powiększenie podglądu"><span id="pageno"></span><button type="button" class="icon" id="zoomout" aria-label="Pomniejsz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><span id="zoom">100%</span><button type="button" class="icon" id="zoomin" aria-label="Powiększ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button><button type="button" data-fit="page">Cała strona</button><button type="button" data-fit="width">Szerokość</button></div>
   </section>
 </main>
+<dialog id="take" aria-labelledby="takehead"></dialog>
 <div id="toast" role="status" hidden><span></span><button type="button">Cofnij</button></div>
 <span id="live" class="sr" aria-live="assertive"></span>
 <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input id="cvfile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
 <input id="open" type="file" accept=".json,application/json" hidden>
 
 <script src="/fonts.js"></script>

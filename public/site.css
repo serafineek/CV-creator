@@ -41,3 +41,4 @@ button.danger{border-color:var(--bad);color:var(--bad)}button.danger:hover{backg
 @media(max-width:400px){.top .wrap{gap:4px}.top .logo{gap:8px}.top nav{gap:2px}.top nav a:not(.btn){padding:0 6px;font-size:14px}.top .btn{padding-inline:10px;font-size:14px}}
 @media(max-width:345px){.top .logo{font-size:0!important;gap:0}}
 footer .low{padding:0;border:0;background:none;color:inherit;font-weight:400;text-decoration:underline;text-underline-offset:.2em;text-decoration-color:var(--edge)}footer .wrap>.low{display:none}@media(max-width:899px){footer .wrap>.low{display:inline-flex}}
+.hero .have{margin:18px 0 0;font-size:16px}

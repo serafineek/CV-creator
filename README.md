@@ -43,6 +43,10 @@ Zostaw najwyżej jedną replikę (`--max-replicas 1`): kolejka porównań i limi
 - Po istotnej zmianie dokumentów zmień datę `CONSENT` w `server/auth.js`. Zapisuje się przy zgodzie każdego nowego użytkownika.
 - Sekretów nie wrzucaj do repozytorium. Pliki `.env`, `data` i `models` są w `.gitignore`.
 
+## Wgrywanie gotowego CV
+
+Przycisk „Wgraj swoje CV” czyta PDF z tekstem i pliki .docx (`public/import.js`). Działa w przeglądarce, na stałych regułach, bez AI i bez wysyłania pliku. Tekst, którego nie da się przypisać do pola, trafia do ukrytej sekcji „Do uporządkowania”. Skanów nie odczyta.
+
 ## Podgląd pracy modelu
 
 Po zalogowaniu na konto administratora zakładka Oferta pokazuje „Jak to policzono”: pytania do Qwena, jego surowe odpowiedzi i czasy, tylko dla własnych porównań. Administratora wskazuje `ADMIN_EMAIL`, a bez niej `OPERATOR_EMAIL`. Do logów trafiają same kroki, oceny i czasy, bez treści CV i ogłoszeń.
@@ -53,7 +57,7 @@ Wymagania pochodzą z listy w ogłoszeniu, a gdy jej nie ma, wypisuje je Qwen. K
 
 ## Pliki
 
-- `public/`: strony. `kreator.html`, `app.js`, `cv.js` to kreator, `konto.js` to logowanie i ustawienia konta
+- `public/`: strony. `kreator.html`, `app.js`, `cv.js` to kreator, `import.js` odczyt wgranego CV, `konto.js` to logowanie i ustawienia konta
 - `server/`: `auth.js` konta, `cvs.js` zapis CV, `match.js` ocena i polecenia dla modelu, `jobs.js` kolejka, `llm.js` model, `model.js` i `remote.js` model na osobnym serwerze, `mail.js` e-maile, `db.js` baza
 - `test/`: testy, `npm test`
 
