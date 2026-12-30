@@ -117,7 +117,7 @@ function photoBox() {
 const PRESET = [['Wolontariat', 'entries'], ['Publikacje', 'bullets'], ['Nagrody', 'bullets'], ['Kursy', 'bullets'], ['Inna lista', 'bullets'], ['Inny tekst', 'text'], ['Inne wpisy z datami', 'entries']];
 function secBody(id) {
   if (id === 'who') return `${photoBox()}<div class="grid">${inp('name', 'Imię i nazwisko', { auto: 'name' })}${inp('role', 'Stanowisko', { auto: 'organization-title', ph: 'To, na które aplikujesz' })}${inp('email', 'E-mail', { type: 'email', auto: 'email' })}${inp('phone', 'Telefon', { type: 'tel', auto: 'tel' })}${inp('city', 'Miasto', { wide: 1 })}${inp('links', 'Linki', { rows: 2, hint: 'LinkedIn, GitHub lub portfolio, po jednym w linii.', wide: 1 })}</div>`;
-  if (id === 'rodo') return `<label class="check"><input type="checkbox" id="rodo" data-p="rodo" ${cv.rodo ? 'checked' : ''}>Dodaj klauzulę na końcu CV</label><div id="rodoBox" ${cv.rodo ? '' : 'hidden'}>${inp('rodoText', 'Treść klauzuli', { rows: 4, hint: 'Jeśli ogłoszenie podaje własną treść zgody, wklej ją tutaj.' })}</div>`;
+  if (id === 'rodo') return `<label class="check"><input type="checkbox" id="klauzula-tak" data-p="rodo" ${cv.rodo ? 'checked' : ''}>Dodaj klauzulę na końcu CV</label><div id="klauzula" ${cv.rodo ? '' : 'hidden'}>${inp('rodoText', 'Treść klauzuli', { rows: 4, hint: 'Jeśli ogłoszenie podaje własną treść zgody, wklej ją tutaj.' })}</div>`;
   const at = ownAt(id), s = cv.custom[at];
   if (s) return inp(`custom.${at}.title`, 'Tytuł sekcji', { ph: 'Na przykład: Wolontariat' }) + (s.kind === 'entries' ? entries(`custom.${at}.items`, OWN) : inp(`custom.${at}.text`, 'Treść', { rows: 5, hint: s.kind === 'text' ? 'Każda linia to osobny akapit.' : 'Każda linia to osobny punkt.' })) + `<div><button type="button" class="quiet" data-do="s-del" data-k="${id}">Usuń tę sekcję</button></div>`;
   return FIELD[id]() + inp(`titles.${id}`, 'Tytuł sekcji w CV', { ph: CV.HEADS[doc.cur][id], hint: 'Puste pole oznacza tytuł standardowy, który systemy ATS rozpoznają najlepiej.' });
@@ -221,7 +221,7 @@ async function matchInfo() {
 }
 function showRun() {
   const b = $('match'); if (!b) return;
-  $('run').hidden = !run; b.disabled = !!run || !svc?.on || !svc.left; $('ad').readOnly = !!run;
+  $('run').hidden = !run; b.disabled = !!run || !svc?.on || !svc.left; $('posting').readOnly = !!run;
   $('matchnote').textContent = svc && !svc.on ? 'Sprawdzanie jest teraz wyłączone na tym serwerze.' : svc && !svc.left ? `Wykorzystano dzisiejszy limit (${svc.max}). Wróć jutro.` : svc ? `Zostało dziś: ${svc.left} z ${svc.max}. Zwykle trwa to od jednej do trzech minut.` : '';
   const how = $('how'); if (how) { how.hidden = !trace?.length; if (trace?.length) { const l = $('howlist'), rows = trace.filter(s => s.kind !== 'end'); if (l.children.length > rows.length) l.innerHTML = ''; l.insertAdjacentHTML('beforeend', rows.slice(l.children.length).map(traceRow).join('')); $('howsum').textContent = traceSum(); } }
   if (run) { $('runtext').textContent = run.text + '…'; if (run.part) $('runbar').value = run.part; else $('runbar').removeAttribute('value'); }
@@ -239,7 +239,7 @@ function traceSum() {
 const MATCHFAIL = { needs: 'Nie widzę wymagań w tym ogłoszeniu. Sprawdź, czy wklejono całą treść.', ad: 'Wklej całe ogłoszenie: od 80 do 12 000 znaków.', cv: 'Najpierw uzupełnij CV: doświadczenie, wykształcenie lub umiejętności.', busy: 'Dużo osób sprawdza teraz CV. Spróbuj ponownie za kilka minut.', active: 'Poprzednie sprawdzanie jeszcze trwa. Poczekaj, aż się skończy.', day: 'Wykorzystano dzisiejszy limit sprawdzeń. Wróć jutro.', slow: 'Sprawdzanie trwało zbyt długo. Spróbuj ponownie za chwilę.', login: 'Sesja wygasła. Zaloguj się ponownie.', net: 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.', none: 'Serwer uruchomił się ponownie i przerwał sprawdzanie. Spróbuj jeszcze raz.' };
 async function checkMatch() {
   if (run) return;
-  if (doc.job.ad.trim().length < 80) { $('ad').focus(); return toast(MATCHFAIL.ad); }
+  if (doc.job.ad.trim().length < 80) { $('posting').focus(); return toast(MATCHFAIL.ad); }
   const from = cvId, lang = doc.cur, sig = sign(), mine = run = { text: 'Wysyłam', part: 0 }; trace = null; showRun();
   let r = await api('POST', '/api/match', { cv: cvText(), ad: doc.job.ad }), out, error = r.error;
   if (r.ok) {
@@ -268,7 +268,7 @@ function jobPanel() {
     ${group('no', 'Tego brakuje w CV')}${group('part', 'Jest tylko częściowo')}${group('yes', 'To już widać')}
     ${have < r.items.length ? '<p>Masz coś z tej listy? Dopisz to w odpowiedniej sekcji i sprawdź ponownie. Nie dopisuj rzeczy, których nie umiesz, bo wyjdą na rozmowie.</p>' : ''}<small>AI może się pomylić. Gdy coś się nie zgadza, zaufaj sobie.</small><hr>` : '';
   if (!acct) return `<h2>Sprawdź CV pod ofertę</h2><p>Wklejasz ogłoszenie i dostajesz procent dopasowania oraz prostą listę: czego brakuje, co jest częściowo i co już widać w CV.</p><div class="box"><b>Do tego potrzebne jest darmowe konto</b><p>Ofertę porównuje z CV model Qwen na naszym serwerze. CV, które masz teraz w przeglądarce, przeniesiesz na konto jednym kliknięciem.</p><div class="row"><a class="btn main" href="/konto#rejestracja">Załóż konto</a><a class="btn" href="/konto#logowanie">Zaloguj się</a></div></div>`;
-  return `<h2>Sprawdź CV pod ofertę</h2>${result}<label>Treść ogłoszenia<small>Wklej całość, najlepiej razem z listą wymagań.</small><textarea id="ad" rows="${r ? 5 : 12}" maxlength="12000">${esc(doc.job.ad)}</textarea></label>
+  return `<h2>Sprawdź CV pod ofertę</h2>${result}<label>Treść ogłoszenia<small>Wklej całość, najlepiej razem z listą wymagań.</small><textarea id="posting" rows="${r ? 5 : 12}" maxlength="12000">${esc(doc.job.ad)}</textarea></label>
     ${doc.sample ? '<p class="info">Najpierw wpisz swoje dane. Teraz w formularzu jest przykładowa treść.</p>' : ''}
     <div id="run" hidden><p id="runtext" role="status"></p><progress id="runbar" max="1"></progress><button type="button" data-do="stop">Przerwij</button></div>
     <div class="row"><button type="button" class="main" id="match" data-do="match" disabled>${r ? 'Sprawdź ponownie' : 'Sprawdź dopasowanie'}</button><small id="matchnote"></small></div>
@@ -534,14 +534,14 @@ const panel = $('panel');
 panel.addEventListener('input', e => {
   const t = e.target, v = t.type === 'checkbox' ? t.checked : t.value;
   if (t.id === 'target') { target = v; engineInfo(); return; }
-  if (t.id === 'ad') { doc.job.ad = v; return soon(); }
+  if (t.id === 'posting') { doc.job.ad = v; return soon(); }
   if (t.id === 'photo-on') { doc.photo.on = v; return soon(); }
   if (t.id === 'ink') { doc.color = v; for (const b of $('colors').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === v); return soon(); }
   if (t.dataset.photo) { doc.photo[t.dataset.photo] = +v; return crop(); }
   if (t.dataset.look) { const k = t.dataset.look; doc[k] = k === 'size' ? (v * .105).toFixed(2) : k === 'lead' ? v / 100 : +v; t.previousElementSibling.textContent = v + (k === 'margin' ? ' mm' : '%'); return soon(); }
   const p = t.dataset.p?.split('.'); if (!p) return;
   const key = p.pop(); p.reduce((o, k) => o[k], doc.vers[doc.cur])[key] = v;
-  if (key === 'rodo') $('rodoBox').hidden = !v;
+  if (key === 'rodo') $('klauzula').hidden = !v;
   if (key === 'now') $(p.join('-') + '-to').disabled = v;
   soon();
 });
