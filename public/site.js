@@ -30,3 +30,12 @@ if (reel && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   reel.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; over = true; reel.scrollLeft = 0; const px = own.indexOf(e.target) * step() - edge(); track.style.marginLeft = (px < 0 ? 0 : -set) + 'px'; slide(((px - at()) % set + set * 1.5) % set - set / 2); });
   reel.addEventListener('focusout', () => { over = reel.matches(':hover'); flow(); });
 }
+
+// Szablony dla branż: przyciski pokazują jedną branżę naraz. Bez skryptu widać wszystkie po kolei.
+const trades = [...document.querySelectorAll('.trade')];
+if (trades.length) {
+  const bar = document.createElement('div'), show = n => trades.forEach((t, i) => { t.hidden = i !== n; bar.children[i].setAttribute('aria-pressed', i === n); });
+  bar.className = 'pick'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Branża');
+  trades.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t.querySelector('h3').textContent; b.onclick = () => show(i); bar.append(b); });
+  trades[0].before(bar); show(0);
+}

@@ -1,6 +1,6 @@
 # Kreator CV
 
-Strona do tworzenia CV w PDF: strona główna, konta z potwierdzeniem e-maila, dwadzieścia cztery szablony, w tym osiem dla branż i dziesięć dwukolumnowych, tłumaczenie, test odczytu ATS i porównanie CV z ofertą pracy. Porównanie liczy model Qwen3.5-4B, który działa na tym samym serwerze, bez karty graficznej.
+Strona do tworzenia CV w PDF: strona główna, konta z potwierdzeniem e-maila, czterdzieści szablonów, w tym po trzy dla ośmiu branż, tłumaczenie, test odczytu ATS i porównanie CV z ofertą pracy. Porównanie liczy model Qwen3.5-4B, który działa na tym samym serwerze, bez karty graficznej.
 
 ## Uruchomienie u siebie
 
@@ -57,8 +57,8 @@ Wymagania pochodzą z listy w ogłoszeniu, a gdy jej nie ma, wypisuje je Qwen. K
 
 ## Pliki
 
-- `public/`: strony. `kreator.html`, `app.js`, `cv.js` to kreator, `branze.js` szablony dla branż, `ozdobne.js` szablony dwukolumnowe (układ, rysunek, przykładowa treść), `import.js` odczyt wgranego CV, `konto.js` to logowanie i ustawienia konta
+- `public/`: strony. `kreator.html`, `app.js`, `cv.js` to kreator, `branze.js` i `branze2.js` szablony dla branż, `ozdobne.js` szablony dwukolumnowe (układ, rysunek, przykładowa treść), `import.js` odczyt wgranego CV, `konto.js` to logowanie i ustawienia konta
 - `server/`: `auth.js` konta, `cvs.js` zapis CV, `match.js` ocena i polecenia dla modelu, `jobs.js` kolejka, `llm.js` model, `model.js` i `remote.js` model na osobnym serwerze, `mail.js` e-maile, `db.js` baza
 - `test/`: testy, `npm test`
 
-Licencje: Qwen3.5-4B Apache 2.0, fonty SIL OFL 1.1 (`fonts.js` podstawowe, `fonts-more.js` wczytywane tylko dla szablonów z tych dwóch plików), node-llama-cpp MIT.
+Licencje: Qwen3.5-4B Apache 2.0, fonty SIL OFL 1.1 (`fonts.js` podstawowe, `fonts-more.js` wczytywane tylko dla szablonów z tych trzech plików), node-llama-cpp MIT.

@@ -377,5 +377,13 @@ const CV = (() => {
     TPL[id] = t;
   } };
   const tall = c => c.rows.reduce((a, r) => a + r.h + r.before, 0), two = (c, main, bar) => { c.mainIds.forEach(main.section); main.rodo(); c.side.forEach(bar.section); };
-  return { add, tall, two, WHO, FONTS, S, mix, tint, shown, TPL, HEADS, layout, pdf, svg, clean, lines, has, order, title, fileName };
+  // Dane kontaktowe w jednym rzędzie, z ikonami. Zwraca wysokość.
+  const strip = (c, x, y, w, color, size, icon) => {
+    const items = [[c.cv.email, 'email'], [c.cv.phone, 'phone'], [c.cv.city, 'city'], ...c.links.map(l => [l, 'links'])].map(([v, k]) => [clean(v), k]).filter(i => i[0]), p = c.page(0); let at = 0, line = 0;
+    for (const [v, k] of items) { const iw = c.width(v, size, 'normal') + size * 1.5; if (at && at + iw > w) { at = 0; line++; } const yy = y + line * size * 1.75; p.shapes.push(...S.icon(k, x + at, yy + size * .1, size, icon || color)); p.ops.push({ s: v, x: x + at + size * 1.5, y: yy + size * .95, size, style: 'normal', color, sec: 'who', ref: k, font: c.face(v, c.t.font) }); at += iw + size * 1.6; }
+    return items.length ? (line + 1) * size * 1.75 : 0;
+  };
+  // Imię i stanowisko; długie nazwisko się zmniejsza, `up` daje wersaliki.
+  const person = (c, col, name, role, W, f = c.t.headFont) => { col.text(name.up ? String(c.cv.name || '').toUpperCase() : c.cv.name, { ref: 'name', style: 'bold', lead: 1.24, font: f, ...name, size: c.nameSize(name.up ? String(c.cv.name || '').toUpperCase() : c.cv.name, name.size, W, f) }); col.text(c.cv.role, { ref: 'role', lead: 1.6, ...role }); };
+  return { add, tall, two, strip, person, WHO, FONTS, S, mix, tint, shown, TPL, HEADS, layout, pdf, svg, clean, lines, has, order, title, fileName };
 })();
